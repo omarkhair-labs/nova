@@ -55,6 +55,7 @@ data class PlantupiaPlant(
     val lastEventAt: String,
     val nextFollowUpOn: String = "",
     val identityState: String = "unknown",
+    val selectedSpeciesKey: String? = null,
 )
 
 /** An actual server-generated answer. No scripted/mock reply is used in the UI. */
@@ -229,6 +230,7 @@ class PlantupiaRepository(
         name: String,
         description: String,
         location: String,
+        environment: String? = null,
     ): ApiResult<Unit> = authorized { token ->
         when (val response = api.requestJson(
             path = "plantupia/spaces/$spaceId/",
@@ -236,7 +238,8 @@ class PlantupiaRepository(
             body = JSONObject()
                 .put("name", name.trim())
                 .put("description", description.trim())
-                .put("location_note", location.trim()),
+                .put("location_note", location.trim())
+                .apply { if (environment != null) put("environment", environment) },
             bearerToken = token,
         )) {
             is ApiResult.Success -> parsePlantupiaResponse(response.value) { requiredPlantupiaId(it, spaceId); Unit }
@@ -466,6 +469,9 @@ class PlantupiaRepository(
                     lastEventKind = raw.optString("last_event_kind").takeUnless { it == "null" }.orEmpty(),
                     lastEventAt = raw.optString("last_event_at").takeUnless { it == "null" }.orEmpty(),
                     nextFollowUpOn = raw.optString("next_follow_up_on").takeUnless { it == "null" }.orEmpty(),
+                    selectedSpeciesKey = raw.optString("selected_species_key").takeIf {
+                        !raw.isNull("selected_species_key") && it.matches(Regex("[a-zA-Z0-9_-]{1,100}"))
+                    },
                     identityState = raw.optString("identity_state").takeIf {
                         it in setOf("unknown", "user_selected", "staff_verified")
                     } ?: "unknown",

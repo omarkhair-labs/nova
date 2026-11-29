@@ -36,6 +36,7 @@ fun PlantupiaPlantsRoute(
     accountId: Long,
     onCreatePost: () -> Unit,
     onOpenLinkedPost: (Long, () -> Boolean) -> Unit,
+    onOpenSpecies: (String) -> Unit,
     onToday: () -> Unit,
     onCircle: () -> Unit,
     onCreate: () -> Unit,
@@ -146,6 +147,7 @@ fun PlantupiaPlantsRoute(
                     accountId = accountId,
                     onCommunityCreateClick = onCreatePost,
                     onOpenLinkedPost = onOpenLinkedPost,
+                    onOpenSpecies = onOpenSpecies,
                     section = PlantupiaPrimarySection.PLANTS,
                     onOpenPlant = {
                         inventoryOffset = scroll.value

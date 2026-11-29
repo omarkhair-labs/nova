@@ -558,6 +558,7 @@ fun NovaApp(
                                 }
                             }
                         },
+                        onOpenSpecies = { key -> backStack.add(NovaRoute.Species(key)) },
                         onToday = ::openHome,
                         onCircle = { openRoot(NovaRootTab.Orbit) },
                         onCreate = ::openCreation,

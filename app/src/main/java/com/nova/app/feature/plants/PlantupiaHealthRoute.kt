@@ -156,7 +156,7 @@ internal fun PlantupiaHealthRoute(
                         AsyncImage(model = photo.url, contentDescription = issue.name,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxWidth().height(205.dp).clip(PlantupiaShapes.inset))
-                        Text(photo.attribution, style = PlantupiaText.supporting)
+                        Text("${issue.photoCaption} · ${photo.attribution}", style = PlantupiaText.supporting)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BotanicalSourceLink("Photograph source", photo.sourceUrl)
                             BotanicalSourceLink("Image license", photo.licenseUrl)

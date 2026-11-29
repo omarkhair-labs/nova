@@ -112,9 +112,10 @@ fun PlantupiaClientSection(
     onClosePlant: () -> Unit = {},
     refreshVersion: Int = 0,
     returnToCalendar: Boolean = false,
+    onOpenSpecies: ((String) -> Unit)? = null,
 ) {
     key(accountId, section) {
-        PlantupiaAccountClientSection(accountId, onCommunityCreateClick, onOpenLinkedPost, onOpenPlant, section, onClosePlant, refreshVersion, returnToCalendar)
+        PlantupiaAccountClientSection(accountId, onCommunityCreateClick, onOpenLinkedPost, onOpenPlant, section, onClosePlant, refreshVersion, returnToCalendar, onOpenSpecies)
     }
 }
 
@@ -128,6 +129,7 @@ private fun PlantupiaAccountClientSection(
     onClosePlant: () -> Unit,
     refreshVersion: Int,
     returnToCalendar: Boolean,
+    onOpenSpecies: ((String) -> Unit)?,
 ) {
     val context = LocalContext.current
     val repository = remember(context) { PlantupiaRepository(context.applicationContext) }
@@ -554,7 +556,7 @@ private fun PlantupiaAccountClientSection(
             }
         }
     }
-    LaunchedEffect(PlantupiaCreateIntent.pending, currentPlantId, saving) {
+    LaunchedEffect(PlantupiaCreateIntent.pending, currentPlantId, selectedPlant?.id, saving) {
         if (section != PlantupiaPrimarySection.PLANTS || currentPlantId == null || saving) return@LaunchedEffect
         when (PlantupiaCreateIntent.pending) {
             PlantupiaCreateMode.ADD_PLANT, PlantupiaCreateMode.ADD_SPACE -> requestClosePlant()
@@ -601,47 +603,7 @@ private fun PlantupiaAccountClientSection(
         val firstArrival = !loading && error == null && spaces.isEmpty() && plants.isEmpty()
         if (selectedPlant == null) {
             if (section == PlantupiaPrimarySection.PLANTS) {
-                // The schedule belongs to the My Plants heading, not a floating fourth
-                // global-header action. A narrow/large-font device gets a labeled row.
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val horizontal = maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.15f
-                    if (horizontal) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text("My plants", modifier = Modifier.weight(1f), style = PlantupiaText.pageHeading)
-                            com.nova.app.ui.components.NovaIconButton(
-                                asset = com.nova.app.ui.icons.NovaIconAsset.CareCalendar,
-                                contentDescription = "Open care schedule",
-                                onClick = { PlantupiaCareCalendarOpenSignal.open(accountId) },
-                                size = 48.dp,
-                                contentColor = PlantupiaColors.forest,
-                            )
-
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("My plants", style = PlantupiaText.pageHeading)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                com.nova.app.ui.components.NovaIconButton(
-                                    asset = com.nova.app.ui.icons.NovaIconAsset.CareCalendar,
-                                    contentDescription = "Open care schedule",
-                                    onClick = { PlantupiaCareCalendarOpenSignal.open(accountId) },
-                                    size = 48.dp,
-                                    contentColor = PlantupiaColors.forest,
-                                )
-                                Text("Schedule", style = PlantupiaText.body, modifier = Modifier.weight(1f))
-                            }
-
-                        }
-                    }
-                }
+                Text("My plants", style = PlantupiaText.pageHeading, modifier = Modifier.semantics { heading() })
             } else {
                 // Never call unavailable/loading data an empty collection.
                 if (!loading && error == null) {
@@ -744,6 +706,19 @@ private fun PlantupiaAccountClientSection(
                         TodayCollectionPortrait(focusPlant) {
                             PlantupiaPlantOpenSignal.open(accountId, focusPlant.id, PlantupiaDetailChapter.OVERVIEW)
                         }
+                    }
+                }
+                val observations = plants.filter { it.active && it.lastEventKind in listOf("observation", "issue") }
+                    .sortedByDescending { it.lastEventAt }.take(3)
+                if (observations.isNotEmpty()) {
+                    Text("Recent observations", style = PlantupiaText.editorialHeading)
+                    observations.forEach { plant ->
+                        PlantupiaActionRow(
+                            icon = com.nova.app.ui.icons.NovaIconAsset.Plants,
+                            title = plant.name,
+                            detail = eventLabel(plant.lastEventKind),
+                            onClick = { PlantupiaPlantOpenSignal.open(accountId, plant.id, PlantupiaDetailChapter.HISTORY) },
+                        )
                     }
                 }
                 // Community is a contextual relationship, no longer a permanent bottom tab.
@@ -1206,6 +1181,10 @@ private fun PlantupiaAccountClientSection(
                 qa = BuildConfig.BUILD_TYPE == "qa",
             )
             if (openDetailMode != PlantupiaCreateMode.QUESTION) {
+                val speciesKey = selectedPlant.selectedSpeciesKey
+                if (speciesKey != null && onOpenSpecies != null && selectedPlant.identityState == "user_selected") {
+                    TextButton(onClick = { onOpenSpecies(speciesKey) }) { Text("View botanical profile") }
+                }
                 if (selectedPlant.canRecord) {
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
@@ -2572,7 +2551,7 @@ private fun PlantupiaAccountClientSection(
                         runPlantupiaMutation(
                             isAccountCurrent = lifetime::isCurrent,
                             isDetailCurrent = { isCurrentRequest(selectedPlant.id, generation) },
-                            request = { repository.record(selectedPlant.id, "task", title, followUpOn = date) },
+                            request = { repository.record(selectedPlant.id, "task", title, followUpOn = date.toString()) },
                             onStarted = { saving = true; taskError = null },
                             onSuccess = { eventId ->
                                 repository.confirmSubmission(selectedPlant.id, "event", eventId)

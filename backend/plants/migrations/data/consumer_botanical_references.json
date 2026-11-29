@@ -16,7 +16,8 @@
       "class": "Polypodiopsida",
       "order": "Polypodiales",
       "family": "Pteridaceae",
-      "genus": "Adiantum"
+      "genus": "Adiantum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/adiantum-capillus-veneris/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/769445950/large.jpg",
@@ -45,7 +46,8 @@
       "class": "Liliopsida",
       "order": "Asparagales",
       "family": "Asphodelaceae",
-      "genus": "Aloe"
+      "genus": "Aloe",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/aloe-vera/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/767137361/large.jpg",
@@ -74,7 +76,8 @@
       "class": "Polypodiopsida",
       "order": "Polypodiales",
       "family": "Aspleniaceae",
-      "genus": "Asplenium"
+      "genus": "Asplenium",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/asplenium-nidus/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/368467950/large.jpeg",
@@ -133,7 +136,8 @@
       "class": "Magnoliopsida",
       "order": "Caryophyllales",
       "family": "Nyctaginaceae",
-      "genus": "Bougainvillea"
+      "genus": "Bougainvillea",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/bougainvillea-glabra/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/348399424/large.jpeg",
@@ -161,7 +165,8 @@
       "class": "Magnoliopsida",
       "order": "Solanales",
       "family": "Solanaceae",
-      "genus": "Capsicum"
+      "genus": "Capsicum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/767939623/large.jpg",
@@ -218,7 +223,8 @@
       "class": "Liliopsida",
       "order": "Asparagales",
       "family": "Asparagaceae",
-      "genus": "Chlorophytum"
+      "genus": "Chlorophytum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/358695300/large.jpeg",
@@ -247,7 +253,8 @@
       "class": "Magnoliopsida",
       "order": "Apiales",
       "family": "Apiaceae",
-      "genus": "Coriandrum"
+      "genus": "Coriandrum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/coriandrum-sativum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/752320228/large.jpg",
@@ -275,7 +282,8 @@
       "class": "Magnoliopsida",
       "order": "Saxifragales",
       "family": "Crassulaceae",
-      "genus": "Crassula"
+      "genus": "Crassula",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/crassula-ovata/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/161230628/large.jpeg",
@@ -333,7 +341,8 @@
       "class": "Liliopsida",
       "order": "Asparagales",
       "family": "Asparagaceae",
-      "genus": "Dracaena"
+      "genus": "Dracaena",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/768330833/large.jpg",
@@ -368,7 +377,8 @@
       "class": "Magnoliopsida",
       "order": "Saxifragales",
       "family": "Crassulaceae",
-      "genus": "Echeveria"
+      "genus": "Echeveria",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/598780565/large.jpg",
@@ -397,7 +407,8 @@
       "class": "Liliopsida",
       "order": "Alismatales",
       "family": "Araceae",
-      "genus": "Epipremnum"
+      "genus": "Epipremnum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/175584548/large.jpeg",
@@ -426,7 +437,8 @@
       "class": "Magnoliopsida",
       "order": "Rosales",
       "family": "Moraceae",
-      "genus": "Ficus"
+      "genus": "Ficus",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/ficus-carica/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/768766505/large.jpg",
@@ -455,7 +467,8 @@
       "class": "Magnoliopsida",
       "order": "Rosales",
       "family": "Moraceae",
-      "genus": "Ficus"
+      "genus": "Ficus",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/ficus-elastica/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/768661983/large.jpg",
@@ -484,7 +497,8 @@
       "class": "Magnoliopsida",
       "order": "Apiales",
       "family": "Araliaceae",
-      "genus": "Hedera"
+      "genus": "Hedera",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/hedera-helix/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/38428455/large.jpeg",
@@ -503,7 +517,7 @@
       "flowering",
       "tropical"
     ],
-    "common_name": "",
+    "common_name": "Chinese hibiscus",
     "taxonomy": {
       "source": "GBIF",
       "identifier": "3152559",
@@ -513,8 +527,17 @@
       "class": "Magnoliopsida",
       "order": "Malvales",
       "family": "Malvaceae",
-      "genus": "Hibiscus"
-    }
+      "genus": "Hibiscus",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/hibiscus-rosa-sinensis/",
+      "accepted_name": "Hibiscus × rosa-sinensis",
+      "accepted_name_url": "https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:560756-1"
+    },
+    "aliases": [
+      {
+        "name": "Hibiscus × rosa-sinensis",
+        "language": ""
+      }
+    ]
   },
   {
     "key": "jacaranda-mimosifolia",
@@ -534,7 +557,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Bignoniaceae",
-      "genus": "Jacaranda"
+      "genus": "Jacaranda",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/jacaranda-mimosifolia/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/767084515/large.jpg",
@@ -593,7 +617,8 @@
       "class": "Magnoliopsida",
       "order": "Saxifragales",
       "family": "Crassulaceae",
-      "genus": "Kalanchoe"
+      "genus": "Kalanchoe",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/kalanchoe-blossfeldiana/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/258127638/large.jpg",
@@ -622,7 +647,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Lamiaceae",
-      "genus": "Lavandula"
+      "genus": "Lavandula",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/lavandula-angustifolia/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/767629881/large.jpg",
@@ -680,7 +706,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Lamiaceae",
-      "genus": "Mentha"
+      "genus": "Mentha",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/1186003/large.jpg",
@@ -709,7 +736,8 @@
       "class": "Liliopsida",
       "order": "Alismatales",
       "family": "Araceae",
-      "genus": "Monstera"
+      "genus": "Monstera",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/monstera-deliciosa/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/463215232/large.jpg",
@@ -768,7 +796,8 @@
       "class": "Polypodiopsida",
       "order": "Polypodiales",
       "family": "Nephrolepidaceae",
-      "genus": "Nephrolepis"
+      "genus": "Nephrolepis",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/239957560/large.jpg",
@@ -797,7 +826,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Lamiaceae",
-      "genus": "Ocimum"
+      "genus": "Ocimum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/ocimum-basilicum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/732303351/large.jpg",
@@ -826,7 +856,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Oleaceae",
-      "genus": "Olea"
+      "genus": "Olea",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/olea-europaea/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/768572343/large.jpg",
@@ -944,7 +975,8 @@
       "class": "Magnoliopsida",
       "order": "Apiales",
       "family": "Apiaceae",
-      "genus": "Petroselinum"
+      "genus": "Petroselinum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/petroselinum-crispum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/247165633/large.jpeg",
@@ -971,7 +1003,8 @@
       "class": "Magnoliopsida",
       "order": "Rosales",
       "family": "Urticaceae",
-      "genus": "Pilea"
+      "genus": "Pilea",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/pilea-peperomioides/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/755993598/large.jpg",
@@ -1001,7 +1034,8 @@
       "class": "Magnoliopsida",
       "order": "Myrtales",
       "family": "Lythraceae",
-      "genus": "Punica"
+      "genus": "Punica",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/punica-granatum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/246755925/large.jpg",
@@ -1030,7 +1064,8 @@
       "class": "Magnoliopsida",
       "order": "Lamiales",
       "family": "Lamiaceae",
-      "genus": "Salvia"
+      "genus": "Salvia",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/salvia-rosmarinus/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/658125214/large.jpg",
@@ -1066,7 +1101,8 @@
       "class": "Magnoliopsida",
       "order": "Caryophyllales",
       "family": "Cactaceae",
-      "genus": "Schlumbergera"
+      "genus": "Schlumbergera",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/schlumbergera-truncata/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/117672899/large.jpeg",
@@ -1094,7 +1130,8 @@
       "class": "Magnoliopsida",
       "order": "Solanales",
       "family": "Solanaceae",
-      "genus": "Solanum"
+      "genus": "Solanum",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/769185766/large.jpg",
@@ -1151,7 +1188,8 @@
       "class": "Liliopsida",
       "order": "Commelinales",
       "family": "Commelinaceae",
-      "genus": "Tradescantia"
+      "genus": "Tradescantia",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/tradescantia-zebrina/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/311426944/large.jpg",
@@ -1180,7 +1218,8 @@
       "class": "Magnoliopsida",
       "order": "Vitales",
       "family": "Vitaceae",
-      "genus": "Vitis"
+      "genus": "Vitis",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/vitis-vinifera/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/687408148/large.jpg",
@@ -1208,7 +1247,8 @@
       "class": "Liliopsida",
       "order": "Alismatales",
       "family": "Araceae",
-      "genus": "Zamioculcas"
+      "genus": "Zamioculcas",
+      "horticulture_url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/"
     },
     "photo": {
       "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/628384145/large.jpg",

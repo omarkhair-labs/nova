@@ -305,11 +305,18 @@ internal fun PlantupiaSpeciesRoute(
                         }
                     }
                     BotanicalSourceLink("Taxonomy at ${taxonomy.optString("source", "source")}", taxonomy.optString("url"))
+                    val accepted = taxonomy.optString("accepted_name")
+                    if (accepted.isNotBlank()) {
+                        BotanicalSourceLink("Accepted name at Kew · $accepted", taxonomy.optString("accepted_name_url"))
+                    }
                 }
                 Text("Care guide", style = PlantupiaText.editorialHeading)
                 val guide = detail.guide
-                if (guide == null) Text("A reviewed care guide is unavailable for this species.", style = PlantupiaText.supporting)
+                if (guide == null) Text("A reviewed in-app care guide is unavailable for this species.", style = PlantupiaText.supporting)
                 else SpeciesGuide(guide)
+                detail.taxonomy?.let {
+                    BotanicalSourceLink("Growing information from NC State Extension", it.optString("horticulture_url"))
+                }
             }
         }
     }
