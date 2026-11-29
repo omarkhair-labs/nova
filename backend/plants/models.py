@@ -55,6 +55,10 @@ class BotanicalSpecies(models.Model):
     categories = models.JSONField(default=list, blank=True)
     taxonomy_reference = models.JSONField(default=dict, blank=True)
     reference_photo = models.JSONField(default=dict, blank=True)
+    wcvp_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=["scientific_name", "key"], name="botanic_library_sort")]
 
     def __str__(self):
         return self.scientific_name
@@ -576,3 +580,9 @@ from .demo_models import (CareInspectionPlan, CarePlanEnrollment, CarePlanDecisi
                          CatalogProduct, CatalogProductPhoto, DemoCartLine, DemoOrder, DemoOrderLine)  # noqa: E402,F401
 
 from .website_inbox_models import WebsiteEnquiry  # noqa: E402,F401
+
+# Keep the large, independently versioned botanical reference models in their own module.
+from .botanical.models import (  # noqa: E402,F401
+    BotanicalDistribution, BotanicalFact, BotanicalFamilyClassification, BotanicalIdentityMatch, BotanicalMedia,
+    BotanicalRelease, BotanicalTaxon,
+)

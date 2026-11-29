@@ -43,6 +43,13 @@ private val categories = linkedMapOf(
     "herbs" to "Herbs", "climbers" to "Climbers", "ferns" to "Ferns",
     "edible" to "Edible plants", "tropical" to "Tropical plants",
 )
+private val referenceFields = mapOf(
+    "native_range" to "Native range", "lifeform" to "Growth form", "climate" to "Climate",
+    "common_name" to "Common name", "habitat" to "Habitat", "growth" to "Growth",
+    "light" to "Light", "water" to "Water", "soil" to "Soil", "temperature" to "Temperature",
+    "humidity" to "Humidity", "toxicity" to "Toxicity", "propagation" to "Propagation",
+    "pests" to "Pests", "diseases" to "Diseases",
+)
 
 @Composable
 internal fun PlantupiaLibraryRoute(
@@ -68,35 +75,45 @@ internal fun PlantupiaLibraryRoute(
     var query by rememberSaveable(accountId) { mutableStateOf("") }
     var category by rememberSaveable(accountId) { mutableStateOf("") }
     var filtersOpen by rememberSaveable(accountId) { mutableStateOf(false) }
+    var global by rememberSaveable(accountId) { mutableStateOf(false) }
+    var globalAvailable by rememberSaveable(accountId) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(emptyList<PlantupiaLibrarySpecies>()) }
     var offset by remember { mutableStateOf<Int?>(null) }
+    var cursor by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var request by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    suspend fun load(page: Int) {
+    suspend fun load(page: Int = 0, after: String? = null) {
         loading = true
         error = null
-        when (val result = repository.speciesPage(query, category, page)) {
+        when (val result = repository.speciesPage(query, category, page, after, global)) {
             is ApiResult.Failure -> if (repository.isCurrentSession()) error = result.message
             is ApiResult.Success -> if (repository.isCurrentSession()) {
                 entries = (entries + result.value.species).distinctBy { it.key }
                 offset = result.value.nextOffset
+                cursor = result.value.nextCursor
+                if (!global) globalAvailable = result.value.globalTaxonomyAvailable
             }
         }
         loading = false
     }
 
-    LaunchedEffect(accountId, query, category, retry) {
+    LaunchedEffect(accountId, query, category, global, retry) {
         request?.cancel()
         entries = emptyList()
         offset = null
+        cursor = null
         error = null
         loading = true
+        if (global && query.trim().length < 3) {
+            loading = false
+            return@LaunchedEffect
+        }
         if (query.isNotBlank()) delay(300)
-        load(0)
+        load()
     }
     DisposableEffect(Unit) { onDispose { request?.cancel() } }
 
@@ -115,6 +132,13 @@ internal fun PlantupiaLibraryRoute(
                     NovaIconButton(NovaIconAsset.Profile, "Open your profile", onProfile, size = 48.dp, contentColor = PlantupiaColors.forest)
                 }
             }
+            if (globalAvailable) item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !global, onClick = { global = false }, label = { Text("Illustrated library") })
+                    FilterChip(selected = global, onClick = { global = true }, label = { Text("All taxonomy") },
+                        modifier = Modifier.testTag("botanical-global-scope"))
+                }
+            }
             item {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it.take(80) },
@@ -125,7 +149,7 @@ internal fun PlantupiaLibraryRoute(
                     },
                 )
             }
-            item {
+            if (!global) item {
                 TextButton(onClick = { filtersOpen = !filtersOpen }) {
                     Text(if (filtersOpen) "Hide categories" else categories[category] ?: "Plant categories")
                 }
@@ -135,7 +159,7 @@ internal fun PlantupiaLibraryRoute(
                     }
                 }
             }
-            if (query.isBlank() && category.isBlank() && !filtersOpen && error == null) {
+            if (!global && query.isBlank() && category.isBlank() && !filtersOpen && error == null) {
                 item {
                     Text("Explore by collection", style = PlantupiaText.editorialHeading, modifier = Modifier.semantics { heading() })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -162,7 +186,8 @@ internal fun PlantupiaLibraryRoute(
                 }
             }
             if (entries.isNotEmpty()) item {
-                Text(categories[category] ?: "Species", style = PlantupiaText.editorialHeading, modifier = Modifier.semantics { heading() })
+                Text(if (global) "Taxonomy results" else categories[category] ?: "Species",
+                    style = PlantupiaText.editorialHeading, modifier = Modifier.semantics { heading() })
             }
             items(entries, key = { it.key }) { species ->
                 SpeciesLibraryRow(species) { onSpecies(species.key) }
@@ -173,15 +198,20 @@ internal fun PlantupiaLibraryRoute(
                 error != null -> item {
                     Text(error.orEmpty(), style = PlantupiaText.supporting)
                     TextButton(onClick = {
-                        if (entries.isEmpty()) retry++ else offset?.let { page -> request = scope.launch { load(page) } }
+                        if (entries.isEmpty()) retry++ else request = scope.launch { load(offset ?: 0, cursor) }
                     }) { Text("Try again") }
                 }
                 entries.isEmpty() -> item {
-                    Text(if (query.isBlank() && category.isBlank()) "The library has no published entries yet." else "No plants match this search.", style = PlantupiaText.body)
+                    val message = when {
+                        global && query.trim().length < 3 -> "Enter at least three characters of a scientific or common name."
+                        !global && query.isBlank() && category.isBlank() -> "The library has no published entries yet."
+                        else -> "No plants match this search."
+                    }
+                    Text(message, style = PlantupiaText.body)
                 }
-                offset != null -> item {
+                offset != null || cursor != null -> item {
                     TextButton(onClick = {
-                        offset?.let { page -> request = scope.launch { load(page) } }
+                        request = scope.launch { load(offset ?: 0, cursor) }
                     }) { Text("Load more plants") }
                 }
             }
@@ -291,7 +321,7 @@ internal fun PlantupiaSpeciesRoute(
                         BotanicalSourceLink("Photograph source", species.photo.sourceUrl)
                         BotanicalSourceLink("Image license", species.photo.licenseUrl)
                     }
-                }
+                } else Text("Photograph unavailable", style = PlantupiaText.supporting)
                 Button(
                     onClick = { onAdd(species) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -302,6 +332,10 @@ internal fun PlantupiaSpeciesRoute(
                     Text("Also known as", style = PlantupiaText.editorialHeading)
                     Text(aliases.joinToString(" · "), style = PlantupiaText.body)
                 }
+                if (detail.scientificSynonyms.isNotEmpty()) {
+                    Text("Scientific synonyms", style = PlantupiaText.editorialHeading)
+                    Text(detail.scientificSynonyms.joinToString(" · "), style = PlantupiaText.body.copy(fontStyle = FontStyle.Italic))
+                }
                 detail.taxonomy?.takeIf { it.length() > 0 }?.let { taxonomy ->
                     Text("Classification", style = PlantupiaText.editorialHeading)
                     for (rank in listOf("kingdom", "phylum", "class", "order", "family", "genus")) {
@@ -310,9 +344,23 @@ internal fun PlantupiaSpeciesRoute(
                         }
                     }
                     BotanicalSourceLink("Taxonomy at ${taxonomy.optString("source", "source")}", taxonomy.optString("url"))
+                    BotanicalSourceLink("Checklist and attribution", taxonomy.optString("dataset_url"))
+                    BotanicalSourceLink(taxonomy.optString("higher_classification_source").ifBlank { "Classification source" },
+                        taxonomy.optString("higher_classification_url"))
                     val accepted = taxonomy.optString("accepted_name")
                     if (accepted.isNotBlank()) {
                         BotanicalSourceLink("Accepted name at Kew · $accepted", taxonomy.optString("accepted_name_url"))
+                    }
+                }
+                if (detail.knowledge.isNotEmpty()) {
+                    Text("Botanical references", style = PlantupiaText.editorialHeading)
+                    for (fact in detail.knowledge) {
+                        val label = referenceFields[fact.optString("field")] ?: continue
+                        val value = fact.optString("value")
+                        if (value.isBlank()) continue
+                        Text(label, style = PlantupiaText.itemTitle)
+                        Text(value, style = PlantupiaText.body)
+                        BotanicalSourceLink(fact.optString("attribution").ifBlank { "Reference source" }, fact.optString("source_url"))
                     }
                 }
                 Text("Care guide", style = PlantupiaText.editorialHeading)

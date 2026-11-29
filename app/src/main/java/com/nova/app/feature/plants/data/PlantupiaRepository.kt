@@ -415,11 +415,19 @@ class PlantupiaRepository(
             }
         }
 
-    internal suspend fun speciesPage(query: String, category: String, offset: Int): ApiResult<PlantupiaSpeciesPage> =
+    internal suspend fun speciesPage(
+        query: String,
+        category: String,
+        offset: Int = 0,
+        cursor: String? = null,
+        global: Boolean = false,
+    ): ApiResult<PlantupiaSpeciesPage> =
         authorized { token ->
             val term = java.net.URLEncoder.encode(query.trim().take(80), "UTF-8")
             val filter = java.net.URLEncoder.encode(category, "UTF-8")
-            val path = "plantupia/library/species/?q=$term&category=$filter&offset=$offset"
+            val pagination = if (cursor == null) "offset=$offset" else "cursor=" + java.net.URLEncoder.encode(cursor, "UTF-8")
+            val path = if (global) "plantupia/library/taxonomy/?q=$term&$pagination"
+                else "plantupia/library/species/?q=$term&category=$filter&$pagination"
             when (val response = api.requestJson(path = path, bearerToken = token)) {
                 is ApiResult.Failure -> response
                 is ApiResult.Success -> parsePlantupiaSpeciesPage(response.value, offset)

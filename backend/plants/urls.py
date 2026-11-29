@@ -11,6 +11,7 @@ from .commerce_orders_api import CommerceDeliveryPriceView, CommerceDirectOrderV
 from .assistant import PlantAssistantView
 from .care_calendar_api import PlantCareCalendarHistoryView
 from .commerce_api import QACommerceRequestsView, QACommerceRequestView, QACommerceCatalogView, QACommerceRequestActionView, QACommerceRFQsView, QACommerceRFQAcceptView
+from .botanical.api import BotanicalMediaView, BotanicalTaxonomyView
 from .species_library import BotanicalSpeciesLibraryView, BotanicalSpeciesLibraryDetailView
 from .demo_api import (DemoAccessView, InspectionPlansView, InspectionActionView, InspectionPhotoView, ServiceRequestsView,
                        ServiceRequestView, CatalogView, CatalogImageView, CartView, DemoOrdersView, DemoOrderView)
@@ -56,6 +57,8 @@ urlpatterns = [
     path("library/identify/", SpeciesRecognitionView.as_view(), name="plantupia-photo-identification"),
     path("plants/<uuid:plant_id>/events/<uuid:event_id>/evidence/identify/",
          SpeciesRecognitionView.as_view(), name="plantupia-visit-identification"),
+    path("library/media/<str:digest>/<int:width>.webp", BotanicalMediaView.as_view(), name="plantupia-botanical-media"),
+    path("library/taxonomy/", BotanicalTaxonomyView.as_view(), name="plantupia-library-taxonomy"),
     path("library/species/", BotanicalSpeciesLibraryView.as_view(), name="plantupia-library-species"),
     path("library/species/<slug:key>/", BotanicalSpeciesLibraryDetailView.as_view(), name="plantupia-library-species-detail"),
     path("demo/access/", DemoAccessView.as_view(), name="plantupia-demo-access"),

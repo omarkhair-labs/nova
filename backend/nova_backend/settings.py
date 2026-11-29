@@ -201,6 +201,26 @@ if use_object_storage:
         },
     }
 
+# Botanical reference bytes have their own storage prefix and a separately
+# cacheable public serving contract. Customer media stays behind existing ACLs.
+BOTANICAL_CDN_BASE = os.getenv("PLANTUPIA_BOTANICAL_CDN_BASE", "").strip().rstrip("/")
+if BOTANICAL_CDN_BASE and not BOTANICAL_CDN_BASE.startswith("https://"):
+    raise ImproperlyConfigured("The botanical CDN requires an HTTPS origin.")
+STORAGES["botanical"] = (
+    {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**STORAGES["default"]["OPTIONS"], "location": "botanical-reference", "file_overwrite": True},
+    }
+    if use_object_storage
+    else {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": os.getenv("PLANTUPIA_BOTANICAL_MEDIA_ROOT", "").strip() or BASE_DIR / "botanical-media",
+            "allow_overwrite": True,
+        },
+    }
+)
+
 # Separate operational go-live approval; no catalog item is automatically published.
 # Keep disabled until merchant shipping, payment, stock and support are accepted.
 PLANTUPIA_STOREFRONT_PUBLICATION_ENABLED = os.getenv(

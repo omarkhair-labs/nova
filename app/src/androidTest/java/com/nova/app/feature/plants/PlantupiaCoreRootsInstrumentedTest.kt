@@ -415,6 +415,24 @@ class PlantupiaCoreRootsInstrumentedTest {
         awaitText("Botanical library")
         capture("27-consumer-library")
         val botanicalSearch = awaitNode(hasTestTag("botanical-search") and hasSetTextAction())
+        val liveSpecies = InstrumentationRegistry.getArguments().getString("botanicalLiveScientificName")
+        if (!liveSpecies.isNullOrBlank()) {
+            clickText("All taxonomy")
+            botanicalSearch.performScrollTo().performTextReplacement(liveSpecies)
+            closeSoftKeyboard()
+            val page = runBlocking { repository.speciesPage(liveSpecies, "", global = true) } as ApiResult.Success
+            val match = page.value.species.first { it.scientificName == liveSpecies }
+            assertTrue("The imported species must have an attributed published photograph.", match.photo != null)
+            capture("27a-global-taxonomy")
+            awaitNode(hasTestTag("botanical-species-${match.key}") and hasClickAction()).performClick()
+            awaitText("Add to my plants")
+            awaitNode(hasContentDescription(liveSpecies)).performScrollTo().assertIsDisplayed()
+            capture("27b-imported-species")
+            scrollToText("Checklist and attribution")
+            capture("27c-reference-attribution")
+            pressBack()
+            clickText("Illustrated library")
+        }
         botanicalSearch.performScrollTo().performTextReplacement("Monstera deliciosa")
         closeSoftKeyboard()
         val libraryMatch = runBlocking { repository.speciesPage("Monstera deliciosa", "", 0) } as? ApiResult.Success
