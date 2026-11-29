@@ -562,7 +562,9 @@ private fun PlantupiaAccountClientSection(
         if (section != PlantupiaPrimarySection.PLANTS || currentPlantId == null || saving) return@LaunchedEffect
         when (PlantupiaCreateIntent.pending) {
             PlantupiaCreateMode.ADD_PLANT, PlantupiaCreateMode.ADD_SPACE -> requestClosePlant()
-            PlantupiaCreateMode.OBSERVATION, PlantupiaCreateMode.CARE_TASK -> selectedPlant?.let { openPlant(it) }
+            PlantupiaCreateMode.OBSERVATION, PlantupiaCreateMode.CARE_TASK -> selectedPlant?.let { plant ->
+                scope.launch { openPlant(plant) }
+            }
             else -> Unit
         }
     }

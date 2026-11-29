@@ -414,8 +414,18 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Explore the botanical library")
         awaitText("Botanical library")
         capture("27-consumer-library")
-        fillScenario("Search by plant name", "Monstera deliciosa")
-        clickText("Swiss Cheese Plant")
+        val botanicalSearch = awaitNode(hasTestTag("botanical-search") and hasSetTextAction())
+        botanicalSearch.performScrollTo().performTextReplacement("Monstera deliciosa")
+        closeSoftKeyboard()
+        val libraryMatch = runBlocking { repository.speciesPage("Monstera deliciosa", "", 0) } as? ApiResult.Success
+        assertTrue("The authenticated backend must find the starter Monstera profile.",
+            libraryMatch?.value?.species?.any { it.key == "monstera-deliciosa" } == true)
+        val speciesRow = hasTestTag("botanical-species-monstera-deliciosa") and hasClickAction()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(speciesRow).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+                runCatching { compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(speciesRow) }.isSuccess
+        }
+        awaitNode(speciesRow).assertIsDisplayed().performClick()
         awaitText("Add to my plants")
         awaitNode(hasContentDescription("Monstera deliciosa")).performScrollTo().assertIsDisplayed()
         capture("28-consumer-species")

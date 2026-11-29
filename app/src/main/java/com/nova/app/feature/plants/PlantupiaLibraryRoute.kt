@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -118,7 +119,7 @@ internal fun PlantupiaLibraryRoute(
                 OutlinedTextField(
                     value = query, onValueChange = { query = it.take(80) },
                     label = { Text("Search by plant name") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("botanical-search"),
                     trailingIcon = {
                         if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") }
                     },
@@ -191,7 +192,8 @@ internal fun PlantupiaLibraryRoute(
 @Composable
 private fun SpeciesLibraryRow(species: PlantupiaLibrarySpecies, open: () -> Unit) {
     Surface(
-        onClick = open, modifier = Modifier.fillMaxWidth().heightIn(min = 74.dp),
+        onClick = open,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 74.dp).testTag("botanical-species-${species.key}"),
         color = PlantupiaColors.cream, contentColor = PlantupiaColors.forestText,
     ) {
         Row(
