@@ -160,7 +160,7 @@ class GlobalBotanicalTests(TestCase):
             self.assertEqual(public.status_code, 200)
             self.assertEqual(public["Content-Type"], "image/webp")
             self.assertEqual(public["Cache-Control"], "public, max-age=86400")
-            public.close()
+            self.assertTrue(b"".join(public.streaming_content).startswith(b"RIFF"))
             self.assertEqual(self.client.get(route, HTTP_IF_NONE_MATCH=public["ETag"]).status_code, 304)
         detail = self.client.get(reverse("plantupia-library-species-detail", args=["wcvp-1000"])).data
         self.assertEqual(detail["photo"]["license_url"], CC0)

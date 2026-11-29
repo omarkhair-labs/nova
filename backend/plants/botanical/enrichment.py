@@ -1,4 +1,6 @@
 """Provider evidence and knowledge enrichment, separate from approved care guides."""
+from django.db import transaction
+
 from .models import BotanicalFact, BotanicalIdentityMatch
 from .providers import ProviderUnavailable
 from .taxonomy import normalize_name
@@ -83,10 +85,15 @@ def property_values(entity, code):
     ]
 
 
+@transaction.atomic
 def store_common_names(taxon, entity):
     entity_id = entity["id"]
     version = str(entity["lastrevid"])
     source = f"https://www.wikidata.org/w/index.php?title={entity_id}&oldid={version}"
+    BotanicalFact.objects.filter(
+        source_id=taxon.source_id, field="common_name", attribution="Wikidata contributors",
+        source_url__startswith=f"https://www.wikidata.org/w/index.php?title={entity_id}&oldid=", state="sourced",
+    ).exclude(source_version=version).update(state="withdrawn")
     count = 0
     for name in property_values(entity, "P1843"):
         if not isinstance(name, dict) or name.get("language") not in {"en", "ar"}:

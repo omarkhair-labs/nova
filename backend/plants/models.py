@@ -584,5 +584,5 @@ from .website_inbox_models import WebsiteEnquiry  # noqa: E402,F401
 # Keep the large, independently versioned botanical reference models in their own module.
 from .botanical.models import (  # noqa: E402,F401
     BotanicalDistribution, BotanicalFact, BotanicalFamilyClassification, BotanicalIdentityMatch, BotanicalMedia,
-    BotanicalRelease, BotanicalTaxon,
+    BotanicalProviderThrottle, BotanicalRelease, BotanicalTaxon,
 )

@@ -170,3 +170,8 @@ class BotanicalFamilyClassification(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["release", "family"], name="botanic_family_release"),
         ]
+
+
+class BotanicalProviderThrottle(models.Model):
+    host = models.CharField(max_length=100, primary_key=True)
+    retry_not_before = models.DateTimeField()

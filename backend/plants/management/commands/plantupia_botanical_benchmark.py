@@ -42,7 +42,7 @@ class Command(BaseCommand):
         for query in options["query"] or DEFAULT_TERMS:
             durations = []
             for iteration in range(options["iterations"] + 1):
-                request = factory.get(path, {"q": query})
+                request = factory.get(path, {"q": query}, HTTP_HOST="localhost")
                 force_authenticate(request, user)
                 with connection.execute_wrapper(capture_sql):
                     start = perf_counter()

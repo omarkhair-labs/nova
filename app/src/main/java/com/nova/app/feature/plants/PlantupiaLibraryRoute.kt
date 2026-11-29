@@ -90,7 +90,13 @@ internal fun PlantupiaLibraryRoute(
         loading = true
         error = null
         when (val result = repository.speciesPage(query, category, page, after, global)) {
-            is ApiResult.Failure -> if (repository.isCurrentSession()) error = result.message
+            is ApiResult.Failure -> if (repository.isCurrentSession()) {
+                if (after != null && result.statusCode == 400) {
+                    retry++
+                    return
+                }
+                error = result.message
+            }
             is ApiResult.Success -> if (repository.isCurrentSession()) {
                 entries = (entries + result.value.species).distinctBy { it.key }
                 offset = result.value.nextOffset
@@ -133,7 +139,7 @@ internal fun PlantupiaLibraryRoute(
                 }
             }
             if (globalAvailable) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !global, onClick = { global = false }, label = { Text("Illustrated library") })
                     FilterChip(selected = global, onClick = { global = true }, label = { Text("All taxonomy") },
                         modifier = Modifier.testTag("botanical-global-scope"))

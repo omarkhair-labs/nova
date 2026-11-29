@@ -1,11 +1,15 @@
 """Bounded public botanical provider calls made only by ingestion jobs."""
 import json
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from django.utils import timezone
+
+from .models import BotanicalProviderThrottle
 
 API_HOSTS = {"api.gbif.org", "api.inaturalist.org", "commons.wikimedia.org", "www.wikidata.org"}
 IMAGE_HOSTS = {"static.inaturalist.org", "inaturalist-open-data.s3.amazonaws.com",
@@ -33,7 +37,9 @@ class ProviderClient:
     def __init__(self):
         self.opener = build_opener(ProviderRedirects())
         self.last_request = {}
-        self.blocked_until = {}
+        self.blocked_until = dict(BotanicalProviderThrottle.objects.filter(
+            retry_not_before__gt=timezone.now(),
+        ).values_list("host", "retry_not_before"))
         self.requests = 0
         self.bytes = 0
 
@@ -41,8 +47,9 @@ class ProviderClient:
         if not allowed_https(url, hosts):
             raise ValueError("Unsupported provider URL.")
         host = urlparse(url).hostname
-        if self.blocked_until.get(host, 0) > time.monotonic():
-            raise ProviderUnavailable("Provider asked for a later retry.")
+        retry_at = self.blocked_until.get(host)
+        if retry_at and retry_at > timezone.now():
+            raise ProviderUnavailable(f"{host} asked to pause requests until {retry_at.isoformat()}.")
         time.sleep(max(0, self.last_request.get(host, 0) + 1.05 - time.monotonic()))
         self.last_request[host] = time.monotonic()
         self.requests += 1
@@ -59,7 +66,9 @@ class ProviderClient:
                     ).total_seconds()
                 except (ValueError, TypeError):
                     delay = 60
-                self.blocked_until[host] = time.monotonic() + max(60, delay)
+                retry_at = timezone.now() + timedelta(seconds=max(60, delay))
+                self.blocked_until[host] = retry_at
+                BotanicalProviderThrottle.objects.update_or_create(host=host, defaults={"retry_not_before": retry_at})
                 raise ProviderUnavailable(f"Provider returned HTTP {error.code}. Retry after {retry}.") from error
             if error.code >= 500:
                 raise ProviderUnavailable(f"Provider returned HTTP {error.code}.") from error

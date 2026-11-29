@@ -5,6 +5,7 @@ from html import unescape
 from io import BytesIO
 from urllib.parse import urlparse
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.db import transaction
@@ -18,7 +19,7 @@ from .resolution import exact_name_targets, materialize_species
 from .taxonomy import normalize_name
 
 CC_BY = "https://creativecommons.org/licenses/by/4.0/"
-SUPPORTED = {CC_BY, CC0}
+SUPPORTED = {CC0, *(f"https://creativecommons.org/licenses/by/{version}/" for version in ("1.0", "2.0", "2.5", "3.0", "4.0"))}
 WIDTHS = (160, 360, 960)
 
 
@@ -159,7 +160,7 @@ def qualify(taxon, media, client):
                         width=size[0], height=size[1], variants=output)
     except ValueError as error:
         evidence.update(state="quarantine", reason=str(error)[:200])
-    except (ProviderUnavailable, OSError) as error:
+    except (ProviderUnavailable, OSError, BotoCoreError, ClientError) as error:
         evidence.update(state="retry", reason=str(error)[:200])
     return BotanicalMedia.objects.update_or_create(
         provider=media.provider, provider_id=media.provider_id,
