@@ -12,6 +12,9 @@ from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.views.decorators.debug import sensitive_post_parameters
 from django.utils.decorators import method_decorator
+from .botanical.media import approve_image
+from .botanical.models import BotanicalIdentityMatch, BotanicalMedia
+from .botanical.resolution import active_release, get_accepted
 from .handovers import HandoverError, issue_pilot_invitation, pilot_enabled
 from .models import BotanicalSpecies, CareGuideVersion, HandoverInvitation
 from .models import (InstallationBatch, InstallationManifestRow, PlantEvent,
@@ -375,3 +378,49 @@ class InstallationBatchAdmin(admin.ModelAdmin):
                 f"{ready_count} inventory batch(es) reviewed. No client access or QR was issued.",
                 level=messages.SUCCESS,
             )
+
+
+@admin.register(BotanicalIdentityMatch)
+class BotanicalIdentityMatchAdmin(admin.ModelAdmin):
+    list_display = ("source_id", "provider", "state", "external_id", "release", "updated_at")
+    list_filter = ("provider", "state", "release")
+    search_fields = ("=source_id", "external_id")
+    readonly_fields = tuple(field.name for field in BotanicalIdentityMatch._meta.fields)
+    show_full_result_count = False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(BotanicalMedia)
+class BotanicalReferenceMediaAdmin(admin.ModelAdmin):
+    list_display = ("source_id", "provider", "photographer", "state", "primary", "updated_at")
+    list_filter = ("provider", "state", "primary")
+    search_fields = ("=source_id", "photographer", "provider_id")
+    readonly_fields = tuple(field.name for field in BotanicalMedia._meta.fields)
+    show_full_result_count = False
+    actions = ("approve_representative",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description="Approve one inspected representative photograph per species", permissions=["change"])
+    def approve_representative(self, request, queryset):
+        release = active_release()
+        for asset in queryset.order_by("source_id", "id").iterator():
+            taxon = get_accepted(release, asset.source_id)
+            if not taxon or taxon.source_id != asset.source_id:
+                self.message_user(request, f"Asset {asset.pk} needs an active accepted taxon.", level=messages.ERROR)
+                continue
+            try:
+                approved = approve_image(asset.pk, taxon)
+            except ValueError as error:
+                self.message_user(request, f"Asset {asset.pk}: {error}", level=messages.ERROR)
+                continue
+            self.log_change(request, approved, "Staff inspected the source photo and approved this reference")

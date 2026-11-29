@@ -126,16 +126,28 @@ class PlantCreateSerializer(serializers.ModelSerializer):
     def validate_selected_species_key(self, key):
         if not key:
             return ""
+        from .botanical.resolution import active_release, get_accepted, global_source_id
         from .species_library import visible_species
-        if not visible_species().filter(key=key).exists():
+        if visible_species().filter(key=key).exists():
+            return key
+        source_id = global_source_id(key)
+        taxon = get_accepted(active_release(), source_id) if source_id else None
+        if taxon is None:
             raise serializers.ValidationError("Choose a species from the library or leave it unknown.")
+        self.taxonomy_reference = taxon
         return key
 
     def create(self, validated_data):
         key = validated_data.pop("selected_species_key", "")
         if key:
             # Never grant verification based on client-submitted taxonomy.
-            species = BotanicalSpecies.objects.get(key=key)
+            from .botanical.resolution import materialize_species
+            taxon = getattr(self, "taxonomy_reference", None)
+            existing = BotanicalSpecies.objects.filter(key=key).first()
+            try:
+                species = existing or (materialize_species(taxon) if taxon else BotanicalSpecies.objects.get(key=key))
+            except ValueError as error:
+                raise serializers.ValidationError({"selected_species_key": str(error)}) from error
             validated_data["selected_species"] = species
             validated_data["species_label"] = species.scientific_name
         return super().create(validated_data)

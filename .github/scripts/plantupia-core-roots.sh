@@ -148,6 +148,31 @@ if ! timeout --signal=TERM --kill-after=5s 2m python3 "$repository/backend/manag
   sanitize "$qa_root/seed.txt" "$output/diagnostics/seed-redacted.txt"
   exit 1
 fi
+stage='stage two attributed WCVP rows for the native catalog check'
+python3 - <<'PY'
+import hashlib
+import json
+
+import django
+django.setup()
+from plants.botanical.models import BotanicalRelease, BotanicalTaxon
+from plants.botanical.resolution import link_catalog
+from plants.botanical.taxonomy import ATTRIBUTION, WCVP_DOI, WCVP_LICENSE, normalize_name
+
+# Screenshot fixture transcribed from the pinned Kew WCVP v16 archive.
+# The full archive is imported and benchmarked separately in PostgreSQL.
+rows = [(129588, 129588, "Monstera deliciosa", "Monstera", "87478-1", "Accepted"),
+        (151827, 129588, "Philodendron pertusum", "Philodendron", "87931-1", "Synonym")]
+release = BotanicalRelease.objects.create(
+    version="wcvp-16-native-fixture", source_url=WCVP_DOI, license_url=WCVP_LICENSE, attribution=ATTRIBUTION,
+    archive_sha256=hashlib.sha256(json.dumps(rows).encode()).hexdigest(), prepared=True, active=True,
+    name_checkpoint=2, report={"names": 2, "accepted_species": 1, "synonyms": 1},
+)
+for source, accepted, name, genus, ipni, status in rows:
+    BotanicalTaxon.objects.create(release=release, source_id=source, accepted_id=accepted, name=name,
+        normalized=normalize_name(name), rank="Species", status=status, family="Araceae", genus=genus, ipni=ipni, powo=ipni)
+assert link_catalog(release, apply=True)["linked"] == 1
+PY
 python3 - "$credentials" <<'PY'
 import json
 import stat
@@ -239,7 +264,8 @@ run_pass() {
 
   local instrument_status=0
   timeout --signal=TERM --kill-after=10s 12m adb shell am instrument -w -r \
-    -e class "$test_class" -e plantupiaCapture true "$runner" \
+    -e class "$test_class" -e plantupiaCapture true \
+    -e botanicalLiveScientificName Monstera_deliciosa -e botanicalLiveSearch Philodendron_pertusum "$runner" \
     > "$qa_root/instrumentation-$label.txt" 2>&1 || instrument_status=$?
   sanitize "$qa_root/instrumentation-$label.txt" "$directory/instrumentation-redacted.txt"
   if [[ -e "$images" ]]; then

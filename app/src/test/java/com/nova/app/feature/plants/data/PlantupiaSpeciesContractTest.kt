@@ -38,4 +38,19 @@ class PlantupiaSpeciesContractTest {
         assertTrue(result is ApiResult.Success)
         assertTrue((result as ApiResult.Success).value.isEmpty())
     }
+
+    @Test fun taxonomyCursorAndReferenceFieldsStaySeparateFromCare() {
+        val reference = JSONObject().put("key", "wcvp-129588").put("scientific_name", "Monstera deliciosa")
+            .put("scientific_synonyms", JSONArray().put("Philodendron pertusum"))
+            .put("knowledge", JSONArray().put(JSONObject().put("field", "native_range").put("state", "sourced")))
+        val page = parsePlantupiaSpeciesPage(JSONObject().put("results", JSONArray().put(reference))
+            .put("global_taxonomy_available", true).put("next_cursor", "opaque-token"), 0) as ApiResult.Success
+        assertEquals("opaque-token", page.value.nextCursor)
+        assertTrue(page.value.globalTaxonomyAvailable)
+        assertNull(page.value.nextOffset)
+        val profile = parsePlantupiaSpeciesProfile(reference, "wcvp-129588") as ApiResult.Success
+        assertEquals("Philodendron pertusum", profile.value.scientificSynonyms.single())
+        assertEquals("native_range", profile.value.knowledge.single().getString("field"))
+        assertNull(profile.value.guide)
+    }
 }

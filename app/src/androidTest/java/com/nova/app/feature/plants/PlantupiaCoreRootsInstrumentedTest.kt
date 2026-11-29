@@ -415,6 +415,28 @@ class PlantupiaCoreRootsInstrumentedTest {
         awaitText("Botanical library")
         capture("27-consumer-library")
         val botanicalSearch = awaitNode(hasTestTag("botanical-search") and hasSetTextAction())
+        val arguments = InstrumentationRegistry.getArguments()
+        val liveSpecies = arguments.getString("botanicalLiveScientificName")?.replace('_', ' ')
+        if (!liveSpecies.isNullOrBlank()) {
+            val search = arguments.getString("botanicalLiveSearch")?.replace('_', ' ') ?: liveSpecies
+            clickText("All taxonomy")
+            botanicalSearch.performScrollTo().performTextReplacement(search)
+            closeSoftKeyboard()
+            val page = runBlocking { repository.speciesPage(search, "", global = true) } as ApiResult.Success
+            val match = page.value.species.first { it.scientificName == liveSpecies }
+            assertTrue("The imported species must have an attributed published photograph.", match.photo != null)
+            val importedRow = awaitNode(hasTestTag("botanical-species-${match.key}") and hasClickAction())
+            capture("27a-global-taxonomy")
+            importedRow.performClick()
+            awaitText("Add to my plants")
+            awaitNode(hasContentDescription(liveSpecies)).performScrollTo().assertIsDisplayed()
+            capture("27b-imported-species")
+            scrollToText("Checklist and attribution")
+            if (search == "Philodendron pertusum") scrollToText("GBIF")
+            capture("27c-reference-attribution")
+            pressBack()
+            clickText("Illustrated library")
+        }
         botanicalSearch.performScrollTo().performTextReplacement("Monstera deliciosa")
         closeSoftKeyboard()
         val libraryMatch = runBlocking { repository.speciesPage("Monstera deliciosa", "", 0) } as? ApiResult.Success
