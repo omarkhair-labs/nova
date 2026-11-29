@@ -152,7 +152,14 @@ private suspend fun lookupLocality(context: Context): String? = withContext(Disp
     runCatching {
         if (!Geocoder.isPresent()) return@runCatching null
         val manager = context.getSystemService(LocationManager::class.java)
-        val location = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) ?: return@runCatching null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED) return@runCatching null
+        val location = try {
+            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        } catch (_: SecurityException) {
+            // Permission can be revoked between the check and the location call.
+            return@runCatching null
+        } ?: return@runCatching null
         val address = Geocoder(context).getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
         address?.locality ?: address?.subAdminArea ?: address?.adminArea
     }.getOrNull()?.take(120)
