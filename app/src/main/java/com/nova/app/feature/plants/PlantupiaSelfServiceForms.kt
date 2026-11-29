@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -76,9 +79,12 @@ fun PlantupiaSelfServiceForms(
     onRefreshSpaces: () -> Unit,
     onPlantCreated: (plantId: String, spaceId: String) -> Unit,
     preferredSpaceId: String? = null,
+    accountId: Long = 0,
     enabled: Boolean = true,
     creationRequest: PlantupiaCreateMode? = null,
     showEmptyStartCard: Boolean = true,
+    showInlineActions: Boolean = true,
+    onSpaceCreated: (String) -> Unit = {},
     onRequestConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -88,12 +94,13 @@ fun PlantupiaSelfServiceForms(
     key(loginGeneration) {
         PlantupiaAccountSelfServiceForms(
             spaces, repository, onCreated, onRefreshSpaces, onPlantCreated,
-            preferredSpaceId, enabled, creationRequest, showEmptyStartCard,
-            onRequestConsumed,
+            preferredSpaceId, accountId, enabled, creationRequest, showEmptyStartCard,
+            showInlineActions, onSpaceCreated, onRequestConsumed,
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlantupiaAccountSelfServiceForms(
     spaces: List<PlantupiaSpace>,
@@ -102,9 +109,12 @@ private fun PlantupiaAccountSelfServiceForms(
     onRefreshSpaces: () -> Unit,
     onPlantCreated: (plantId: String, spaceId: String) -> Unit,
     preferredSpaceId: String?,
+    accountId: Long,
     enabled: Boolean,
     creationRequest: PlantupiaCreateMode?,
     showEmptyStartCard: Boolean,
+    showInlineActions: Boolean,
+    onSpaceCreated: (String) -> Unit,
     onRequestConsumed: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -122,6 +132,9 @@ private fun PlantupiaAccountSelfServiceForms(
     var accessNotice by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var continueToPlant by rememberSaveable { mutableStateOf(false) }
+    var spaceEnvironment by rememberSaveable { mutableStateOf("") }
+    var spaceTemplate by rememberSaveable { mutableStateOf("") }
     var spaceName by rememberSaveable { mutableStateOf("") }
     var spaceLocation by rememberSaveable { mutableStateOf("") }
     var spaceDescription by rememberSaveable { mutableStateOf("") }
@@ -167,13 +180,24 @@ private fun PlantupiaAccountSelfServiceForms(
     // separate mock composer. A first plant requires creating a space first.
     LaunchedEffect(creationRequest, enabled) {
         if (enabled) {
+            val reference = PlantupiaCreateIntent.species.takeIf { creationRequest == PlantupiaCreateMode.ADD_PLANT }
+            if (reference != null) {
+                selectedSpeciesKey = reference.key
+                species = reference.scientificName
+                unknownPlantType = false
+                plantChapter = 1
+            }
             when (creationRequest.creationForm(
                 hasSpaces = writableSpaces.isNotEmpty(),
                 hasVisibleSpaces = spaces.isNotEmpty(),
             )) {
                 PlantupiaCreationForm.SPACE -> {
+                    continueToPlant = creationRequest == PlantupiaCreateMode.ADD_PLANT
                     spaceOpen = true
                     plantOpen = false
+                    if (spaces.isEmpty() && spaceLocation.isBlank()) {
+                        spaceLocation = PlantupiaOnboardingStore(context, accountId).locality
+                    }
                     accessNotice = false
                     error = null
                     onRequestConsumed()
@@ -225,14 +249,14 @@ private fun PlantupiaAccountSelfServiceForms(
                         color = textMuted, fontSize = 13.sp,
                     )
                     Button(
-                        onClick = { error = null; spaceOpen = true },
+                        onClick = { error = null; continueToPlant = false; spaceOpen = true },
                         colors = ButtonDefaults.buttonColors(containerColor = ink),
                     ) { Text("+ Create my space") }
                 }
             }
         } else if (!spaceOpen && !plantOpen) {
             // Stack creation actions for 320dp screens and 2x system fonts.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showInlineActions) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
                         error = null
@@ -247,11 +271,11 @@ private fun PlantupiaAccountSelfServiceForms(
                     colors = ButtonDefaults.buttonColors(containerColor = ink),
                 ) { Text("+ Add plant") }
                 OutlinedButton(
-                    onClick = { error = null; accessNotice = false; spaceOpen = true },
+                    onClick = { error = null; accessNotice = false; continueToPlant = false; spaceOpen = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("+ New private space", color = ink) }
+                ) { Text("Add space", color = ink) }
             }
-            if (writableSpaces.isEmpty()) {
+            if (writableSpaces.isEmpty() && (accessNotice || showInlineActions)) {
                 Surface(
                     color = paper,
                     shape = RoundedCornerShape(18.dp),
@@ -286,22 +310,47 @@ private fun PlantupiaAccountSelfServiceForms(
                 section = "A place for life",
                 step = spaceChapter,
                 totalSteps = 2,
-                title = if (spaceChapter == 0) "New space" else "A little context",
+                title = if (spaceChapter == 0) "Add space" else "Space details",
                 description = if (spaceChapter == 0)
-                    "Every plant lives somewhere. Begin with a place that belongs to you."
-                else "Add only the details you want to remember. This space stays private.",
+                    "Choose a familiar space or give it your own name."
+                else "Location and notes are optional.",
                 artwork = R.drawable.plantupia_artlab_window.takeIf { spaceChapter == 0 },
                 busy = saving,
                 onClose = { spaceOpen = false; error = null; spaceChapter = 0 },
                 onBack = if (spaceChapter > 0) ({ spaceChapter--; error = null }) else null,
             ) {
                 if (spaceChapter == 0) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("indoor" to "Indoor", "outdoor" to "Outdoor").forEach { (value, label) ->
+                            FilterChip(
+                                selected = spaceEnvironment == value,
+                                onClick = { spaceEnvironment = value; spaceTemplate = "" },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    val templates = when (spaceEnvironment) {
+                        "indoor" -> listOf("Living room", "Bedroom", "Kitchen", "Office", "Bathroom", "Hallway")
+                        "outdoor" -> listOf("Balcony", "Terrace", "Rooftop", "Garden", "Backyard", "Vegetable bed", "Flower bed")
+                        else -> emptyList()
+                    }
+                    if (templates.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (templates + "Custom").forEach { template ->
+                            FilterChip(
+                                selected = spaceTemplate == template,
+                                onClick = {
+                                    spaceTemplate = template
+                                    spaceName = if (template == "Custom") "" else template
+                                },
+                                label = { Text(template) },
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = spaceName, onValueChange = { spaceName = it.take(140) },
                         label = { Text("Space name *") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(), enabled = !saving,
                     )
-                    Text("A desk, balcony, room or an entire installation.", style = PlantupiaText.supporting)
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         enabled = spaceName.isNotBlank() && !saving,
@@ -330,7 +379,7 @@ private fun PlantupiaAccountSelfServiceForms(
                             saving = true
                             error = null
                             scope.launch {
-                                val result = repository.createSpace(submittedName, submittedDescription, submittedLocation)
+                                val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, spaceEnvironment)
                                 if (!repository.isCurrentSession()) return@launch
                                 when (result) {
                                     is ApiResult.Failure -> error = result.message
@@ -338,12 +387,16 @@ private fun PlantupiaAccountSelfServiceForms(
                                         selectedSpaceId = result.value
                                         justCreatedSpace = result.value to submittedName.trim()
                                         spaceOpen = false
-                                        plantOpen = true
+                                        plantOpen = continueToPlant
                                         spaceChapter = 0
-                                        plantChapter = 0
+                                        if (selectedSpeciesKey == null) plantChapter = 0
+                                        continueToPlant = false
+                                        spaceEnvironment = ""
+                                        spaceTemplate = ""
                                         spaceName = ""
                                         spaceLocation = ""
                                         spaceDescription = ""
+                                        onSpaceCreated(result.value)
                                         onCreated()
                                     }
                                 }
@@ -351,7 +404,11 @@ private fun PlantupiaAccountSelfServiceForms(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ink),
-                    ) { Text(if (saving) "Saving…" else "Create space & continue") }
+                    ) { Text(when {
+                        saving -> "Saving…"
+                        continueToPlant -> "Create space & continue"
+                        else -> "Create space"
+                    }) }
                 }
                 error?.let { Text(it, color = Color(0xFF9A4A31), fontSize = 13.sp) }
             }

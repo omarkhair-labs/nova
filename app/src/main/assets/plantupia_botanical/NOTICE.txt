@@ -1,0 +1,240 @@
+Plantupia botanical and plant health photographs
+
+Each WebP is a resized and recompressed copy of the attributed photograph.
+The linked iNaturalist observation shows its taxon and original photo.
+Rows include the asset name, subject, credit, source and license.
+
+1186003.webp | Mentha spicata
+(c) Jon Sullivan, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/954471
+https://creativecommons.org/licenses/by/4.0/
+
+19461455.webp | Delonix regia
+(c) Robert Taylor, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/13291302
+https://creativecommons.org/licenses/by/4.0/
+
+38428455.webp | Hedera helix
+(c) Marianna Boi, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/24846027
+https://creativecommons.org/licenses/by/4.0/
+
+92599004.webp | Jasminum sambac
+(c) Sunny Joseph, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/58022623
+https://creativecommons.org/licenses/by/4.0/
+
+97215972.webp | Spathiphyllum wallisii
+(c) Diogo Luiz, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/60789210
+https://creativecommons.org/licenses/by/4.0/
+
+117672899.webp | Schlumbergera truncata
+(c) Victor Farjalla Pontes, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/72202197
+https://creativecommons.org/licenses/by/4.0/
+
+148725114.webp | Passiflora edulis
+no rights reserved
+https://www.inaturalist.org/observations/90022590
+https://creativecommons.org/publicdomain/zero/1.0/
+
+161230628.webp | Crassula ovata
+(c) Christiaan Viljoen, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/96999983
+https://creativecommons.org/licenses/by/4.0/
+
+175584548.webp | Epipremnum aureum
+no rights reserved
+https://www.inaturalist.org/observations/104746694
+https://creativecommons.org/publicdomain/zero/1.0/
+
+175895690.webp | Pelargonium graveolens
+(c) Jeremy Gilmore, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/104909369
+https://creativecommons.org/licenses/by/4.0/
+
+199982007.webp | Moringa oleifera
+(c) Ricard Busquets Reverte, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/118369484
+https://creativecommons.org/licenses/by/4.0/
+
+239957560.webp | Nephrolepis exaltata
+no rights reserved
+https://www.inaturalist.org/observations/140202726
+https://creativecommons.org/publicdomain/zero/1.0/
+
+246755925.webp | Punica granatum
+(c) Proteros, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/143838780
+https://creativecommons.org/licenses/by/4.0/
+
+247165633.webp | Petroselinum crispum
+no rights reserved
+https://www.inaturalist.org/observations/144054141
+https://creativecommons.org/publicdomain/zero/1.0/
+
+251391243.webp | Cereus repandus
+(c) Kristály Cravens-Liszak, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/146246139
+https://creativecommons.org/licenses/by/4.0/
+
+258127638.webp | Kalanchoe blossfeldiana
+(c) birdzilla, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/149770683
+https://creativecommons.org/licenses/by/4.0/
+
+311426944.webp | Tradescantia zebrina
+(c) Madelaine Boyle, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/178922707
+https://creativecommons.org/licenses/by/4.0/
+
+348399424.webp | Bougainvillea glabra
+(c) Simon Scotland, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/197765025
+https://creativecommons.org/licenses/by/4.0/
+
+358695300.webp | Chlorophytum comosum
+no rights reserved
+https://www.inaturalist.org/observations/203049269
+https://creativecommons.org/publicdomain/zero/1.0/
+
+368467950.webp | Asplenium nidus
+no rights reserved
+https://www.inaturalist.org/observations/208265306
+https://creativecommons.org/publicdomain/zero/1.0/
+
+414421222.webp | Mammillaria elongata
+(c) Carlos Lozano-Flores, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/233204469
+https://creativecommons.org/licenses/by/4.0/
+
+463215232.webp | Monstera deliciosa
+(c) Trevor Van Loon, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/258208026
+https://creativecommons.org/licenses/by/4.0/
+
+469728818.webp | Opuntia ficus-indica
+no rights reserved
+https://www.inaturalist.org/observations/261461072
+https://creativecommons.org/publicdomain/zero/1.0/
+
+572081473.webp | Begonia maculata
+no rights reserved
+https://www.inaturalist.org/observations/316628553
+https://creativecommons.org/publicdomain/zero/1.0/
+
+598780565.webp | Echeveria elegans
+(c) Joey Santore, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/330234606
+https://creativecommons.org/licenses/by/4.0/
+
+616323973.webp | Bradysia impatiens
+(c) Igor Balashov, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/338861920
+https://creativecommons.org/licenses/by/4.0/
+
+628384145.webp | Zamioculcas zamiifolia
+no rights reserved
+https://www.inaturalist.org/observations/344852928
+https://creativecommons.org/publicdomain/zero/1.0/
+
+658125214.webp | Salvia rosmarinus
+(c) zebedeugalinha, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/360662906
+https://creativecommons.org/licenses/by/4.0/
+
+687408148.webp | Vitis vinifera
+(c) zebedeugalinha, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/375989659
+https://creativecommons.org/licenses/by/4.0/
+
+732303351.webp | Ocimum basilicum
+(c) zebedeugalinha, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/399156421
+https://creativecommons.org/licenses/by/4.0/
+
+752320228.webp | Coriandrum sativum
+(c) Peter Preus, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/409194011
+https://creativecommons.org/licenses/by/4.0/
+
+753807078.webp | Podosphaera xanthii
+no rights reserved
+https://www.inaturalist.org/observations/409921206
+https://creativecommons.org/publicdomain/zero/1.0/
+
+753911816.webp | Planococcus citri
+(c) Melissa Meadows, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/409973431
+https://creativecommons.org/licenses/by/4.0/
+
+755993598.webp | Pilea peperomioides
+(c) Oleksandr Shynder, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/411001828
+https://creativecommons.org/licenses/by/4.0/
+
+756304359.webp | Aphis gossypii
+(c) RAP, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/411147058
+https://creativecommons.org/licenses/by/4.0/
+
+766461466.webp | Tetranychus urticae
+(c) Jeff Clark, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/416201982
+https://creativecommons.org/licenses/by/4.0/
+
+767084515.webp | Jacaranda mimosifolia
+(c) Paulo Nogueira, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/416510092
+https://creativecommons.org/licenses/by/4.0/
+
+767137361.webp | Aloe vera
+(c) Scott, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/416536432
+https://creativecommons.org/licenses/by/4.0/
+
+767238377.webp | Coccus hesperidum
+(c) Mark Richman, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/416588930
+https://creativecommons.org/licenses/by/4.0/
+
+767629881.webp | Lavandula angustifolia
+(c) Codrin Bucur, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/416786815
+https://creativecommons.org/licenses/by/4.0/
+
+767939623.webp | Capsicum annuum
+no rights reserved
+https://www.inaturalist.org/observations/416938758
+https://creativecommons.org/publicdomain/zero/1.0/
+
+768330833.webp | Dracaena trifasciata
+(c) Viktor Strenada, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417133581
+https://creativecommons.org/licenses/by/4.0/
+
+768572343.webp | Olea europaea
+(c) Caroline Voget, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417253781
+https://creativecommons.org/licenses/by/4.0/
+
+768661983.webp | Ficus elastica
+(c) Viktor Strenada, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417298583
+https://creativecommons.org/licenses/by/4.0/
+
+768766505.webp | Ficus carica
+(c) Luis Véliz, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417350007
+https://creativecommons.org/licenses/by/4.0/
+
+769185766.webp | Solanum lycopersicum
+(c) Thomas Mesaglio, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417559591
+https://creativecommons.org/licenses/by/4.0/
+
+769445950.webp | Adiantum capillus-veneris
+(c) Raphaël Jaunin, some rights reserved (CC BY)
+https://www.inaturalist.org/observations/417692287
+https://creativecommons.org/licenses/by/4.0/

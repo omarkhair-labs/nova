@@ -137,11 +137,13 @@ class InventoryImportTests(ImportFixture, TestCase):
         self.assertEqual(InventoryImportReceipt.objects.count(), 1)
 
     def test_late_failure_rolls_back_species_guides_plants_manifest_and_receipt(self):
+        initial_species = list(BotanicalSpecies.objects.values_list("key", "scientific_name"))
         _, token = make_preview(self.staff, self.batch, self.document())
         with patch.object(InventoryImportReceipt.objects, "create", side_effect=ValidationError("QA injected commit failure")):
             with self.assertRaises(ImportProblem):
                 apply_preview(self.staff, token, confirmed=True)
-        for model in (BotanicalSpecies, CareGuideVersion, PlantUnit, InstallationManifestRow, InventoryImportReceipt):
+        self.assertCountEqual(BotanicalSpecies.objects.values_list("key", "scientific_name"), initial_species)
+        for model in (CareGuideVersion, PlantUnit, InstallationManifestRow, InventoryImportReceipt):
             self.assertEqual(model.objects.count(), 0, model)
 
     def test_new_guide_versions_only_existing_drafts_and_published_content_never_overwritten(self):

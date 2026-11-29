@@ -40,6 +40,8 @@ internal fun PlantupiaCareActivity(accountId: Long, initialDay: LocalDate? = nul
     val repository = remember(accountId) { PlantupiaRepository(context.applicationContext) }
     var plans by remember(accountId) { mutableStateOf(emptyList<JSONObject>()) }
     var recordedRows by remember(accountId) { mutableStateOf(emptyList<JSONObject>()) }
+    var plannedRows by remember(accountId) { mutableStateOf<List<JSONObject>?>(null) }
+    var plannedTruncated by remember(accountId) { mutableStateOf(false) }
     var plants by remember(accountId) { mutableStateOf(emptyList<PlantupiaPlant>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var historyError by remember { mutableStateOf<String?>(null) }
@@ -76,17 +78,30 @@ internal fun PlantupiaCareActivity(accountId: Long, initialDay: LocalDate? = nul
         historyBusy = true
         historyError = null
         recordedRows = emptyList()
-        when (val response = repository.calendarHistory(
+        plannedRows = null
+        plannedTruncated = false
+        when (val response = repository.calendarPeriod(
             visibleStart.toString(), visibleEnd.toString(),
         )) {
-            is ApiResult.Success -> if (repository.isCurrentSession()) recordedRows = response.value
+            is ApiResult.Success -> if (repository.isCurrentSession()) {
+                recordedRows = response.value.history
+                plannedRows = response.value.planned
+                plannedTruncated = response.value.plannedTruncated
+            }
             is ApiResult.Failure -> if (repository.isCurrentSession()) historyError = response.message
         }
         historyBusy = false
     }
 
-    val entries = remember(plants, plans, recordedRows) {
-        val personal = scheduledPlantCheckIns(plants).mapNotNull { plant ->
+    val entries = remember(plants, plans, recordedRows, plannedRows) {
+        val personal = plannedRows?.mapNotNull { row ->
+            parseCareCalendarDate(row.optString("date"))?.let { day ->
+                CareCalendarEntry(day, row.optString("plant_id"), row.optString("plant_name"),
+                    row.optString("title").ifBlank { "Personal check-in" },
+                    if (row.optString("kind") == "task") "Care task" else "Chosen by you",
+                    eventId = row.optString("id"))
+            }
+        } ?: scheduledPlantCheckIns(plants).mapNotNull { plant ->
             parseCareCalendarDate(plant.nextFollowUpOn)?.let { day ->
                 CareCalendarEntry(day, plant.id, plant.name, "Personal check-in", "Chosen by you")
             }
@@ -106,6 +121,7 @@ internal fun PlantupiaCareActivity(accountId: Long, initialDay: LocalDate? = nul
             parseCareCalendarDate(item.optString("date"))?.let { day ->
                 val label = when (item.optString("kind")) {
                     "care" -> "Care recorded"
+                    "task" -> "Care task scheduled"
                     "observation" -> "Observation recorded"
                     "issue" -> "Issue recorded"
                     "outcome" -> "Outcome recorded"
@@ -364,6 +380,9 @@ internal fun PlantupiaCareActivity(accountId: Long, initialDay: LocalDate? = nul
                 },
                 style = PlantupiaText.supporting,
             )
+        }
+        if (plannedTruncated) {
+            Text("There are more planned entries in this period. Switch to Week for a smaller date range.", style = PlantupiaText.supporting)
         }
         if (!busy && !historyBusy && selectedEntries.isEmpty() && historyError == null && error == null &&
             entries.isEmpty()) {

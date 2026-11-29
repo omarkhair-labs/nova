@@ -165,6 +165,12 @@ private fun DrawScope.careIcon(action: PlantupiaCareAction, color: Color) {
             drawCircle(color, s * .04f, pt(.7f, .34f))
             drawCircle(color, s * .03f, pt(.47f, .45f))
         }
+        PlantupiaCareAction.CLEANED -> {
+            segment(.5f, .13f, .5f, .84f)
+            segment(.15f, .49f, .85f, .49f)
+            segment(.24f, .23f, .76f, .75f)
+            segment(.24f, .75f, .76f, .23f)
+        }
         PlantupiaCareAction.REPOTTED -> {
             segment(.19f, .44f, .81f, .44f)
             segment(.25f, .44f, .34f, .85f)

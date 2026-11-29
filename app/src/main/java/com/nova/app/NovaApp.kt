@@ -54,6 +54,13 @@ import com.nova.app.feature.legal.PrivacyScreen
 import com.nova.app.feature.legal.TermsScreen
 import com.nova.app.feature.orbit.OrbitScreen
 import com.nova.app.feature.plants.PlantupiaAiRoute
+import com.nova.app.feature.plants.PlantupiaCreateIntent
+import com.nova.app.feature.plants.PlantupiaCreateMode
+import com.nova.app.feature.plants.PlantupiaCreationSheet
+import com.nova.app.feature.plants.PlantupiaHealthRoute
+import com.nova.app.feature.plants.PlantupiaLibraryRoute
+import com.nova.app.feature.plants.PlantupiaOnboarding
+import com.nova.app.feature.plants.PlantupiaOnboardingStore
 import com.nova.app.feature.plants.PlantupiaPlantsRoute
 import com.nova.app.feature.plants.PlantupiaShopRoute
 import com.nova.app.feature.people.PeopleScreen
@@ -128,6 +135,12 @@ fun NovaApp(
     var authError by remember { mutableStateOf<String?>(null) }
     var authEmail by rememberSaveable(appState.currentUser?.id) { mutableStateOf("") }
     val handoverStore = remember(context) { com.nova.app.feature.plants.data.PlantupiaHandoverStore(context) }
+    val onboardingStore = remember(context, appState.currentUser?.id) {
+        appState.currentUser?.id?.let { PlantupiaOnboardingStore(context, it) }
+    }
+    var showOnboarding by remember(onboardingStore) { mutableStateOf((onboardingStore?.step ?: -1) >= 0) }
+    var identifyFromCreation by rememberSaveable(appState.currentUser?.id) { mutableStateOf(false) }
+    var showingCreation by rememberSaveable(appState.currentUser?.id) { mutableStateOf(false) }
     var showHandover by remember { mutableStateOf(false) }
     val handoverRequest = com.nova.app.feature.plants.PlantupiaHandoverNavigation.requestVersion
     LaunchedEffect(handoverRequest) {
@@ -151,6 +164,8 @@ fun NovaApp(
                 NovaRootTab.Plants -> NovaRoute.Plants
                 NovaRootTab.Shop -> NovaRoute.Shop
                 NovaRootTab.AI -> NovaRoute.AI
+                NovaRootTab.Health -> NovaRoute.Health
+                NovaRootTab.Library -> NovaRoute.Library
                 NovaRootTab.Orbit -> NovaRoute.Orbit
                 NovaRootTab.Create -> NovaRoute.Create
                 NovaRootTab.Profile -> NovaRoute.Profile
@@ -162,12 +177,23 @@ fun NovaApp(
 
     fun openHome() = openRoot(NovaRootTab.Home)
 
+    fun openCreation() {
+        if (appState.currentUser != null) showingCreation = true
+    }
+
+    fun openPlantCreation(mode: PlantupiaCreateMode) {
+        showingCreation = false
+        PlantupiaCreateIntent.request(mode)
+        openRoot(NovaRootTab.Plants)
+    }
+
     fun resetSocialState() {
         feedOwner.reset()
         publishingOwner.reset()
     }
 
     fun resetToWelcome() {
+        PlantupiaCreateIntent.clear()
         resetSocialState()
         backStack.clear()
         backStack.add(NovaRoute.Welcome)
@@ -368,14 +394,15 @@ fun NovaApp(
         },
         onPeopleClick = { backStack.add(NovaRoute.People) },
         onOrbitClick = { openRoot(NovaRootTab.Orbit) },
-        onCreateClick = { openRoot(NovaRootTab.Create) },
+        onCreateClick = ::openCreation,
         onPulseClick = { backStack.add(NovaRoute.Pulse) },
         onTonightClick = { backStack.add(NovaRoute.Tonight) },
         onProfileClick = { backStack.add(NovaRoute.Profile) },
     )
     }
 
-    BackHandler(enabled = backStack.lastOrNull() in plantupiaPrimaryRoutes) {
+    BackHandler(enabled = backStack.lastOrNull() in plantupiaPrimaryRoutes &&
+        backStack.lastOrNull() !in setOf(NovaRoute.AI, NovaRoute.Create)) {
         if (backStack.lastOrNull() == NovaRoute.Home) {
             (context as? android.app.Activity)?.moveTaskToBack(true)
         } else openHome()
@@ -455,6 +482,7 @@ fun NovaApp(
                                         )
                                     ) {
                                         is ApiResult.Success -> {
+                                            PlantupiaOnboardingStore(context, result.value.id).step = 0
                                             appViewModel.onAuthenticated(result.value)
                                             resetSocialState()
                                             authLoading = false
@@ -530,9 +558,10 @@ fun NovaApp(
                                 }
                             }
                         },
+                        onOpenSpecies = { key -> backStack.add(NovaRoute.Species(key)) },
                         onToday = ::openHome,
                         onCircle = { openRoot(NovaRootTab.Orbit) },
-                        onCreate = { openRoot(NovaRootTab.Create) },
+                        onCreate = ::openCreation,
                         onProfile = { openRoot(NovaRootTab.Profile) },
                     )
                 }
@@ -542,7 +571,7 @@ fun NovaApp(
                         user = appState.currentUser,
                         onToday = ::openHome,
                         onCircle = { openRoot(NovaRootTab.Orbit) },
-                        onCreate = { openRoot(NovaRootTab.Create) },
+                        onCreate = ::openCreation,
                         onProfile = { openRoot(NovaRootTab.Profile) },
                     )
                 }
@@ -552,8 +581,40 @@ fun NovaApp(
                         user = appState.currentUser,
                         onToday = ::openHome,
                         onCircle = { openRoot(NovaRootTab.Orbit) },
-                        onCreate = { openRoot(NovaRootTab.Create) },
+                        onCreate = ::openCreation,
                         onProfile = { openRoot(NovaRootTab.Profile) },
+                    )
+                }
+                NovaRoute.Health -> NavEntry(route) {
+                    PlantupiaHealthRoute(
+                        accountId = appState.currentUser?.id ?: 0L,
+                        identifyRequested = identifyFromCreation,
+                        onIdentifyRequestHandled = { identifyFromCreation = false },
+                        onToday = ::openHome,
+                        onCreate = ::openCreation,
+                        onProfile = { openRoot(NovaRootTab.Profile) },
+                        onAsk = { backStack.remove(NovaRoute.AI); backStack.add(NovaRoute.AI) },
+                        onSpecies = { key -> backStack.add(NovaRoute.Species(key)) },
+                    )
+                }
+                NovaRoute.Library -> NavEntry(route) {
+                    PlantupiaLibraryRoute(
+                        accountId = appState.currentUser?.id ?: 0L,
+                        onToday = ::openHome,
+                        onCreate = ::openCreation,
+                        onProfile = { openRoot(NovaRootTab.Profile) },
+                        onSpecies = { key -> backStack.add(NovaRoute.Species(key)) },
+                    )
+                }
+                is NovaRoute.Species -> NavEntry(route) {
+                    com.nova.app.feature.plants.PlantupiaSpeciesRoute(
+                        accountId = appState.currentUser?.id ?: 0L,
+                        speciesKey = route.key,
+                        onBack = { backStack.removeLastOrNull() },
+                        onAdd = { species ->
+                            PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_PLANT, species)
+                            openRoot(NovaRootTab.Plants)
+                        },
                     )
                 }
                 NovaRoute.Home -> NavEntry(route) { homeContent(false) }
@@ -572,7 +633,7 @@ fun NovaApp(
                         onPostClick = { postId -> backStack.add(NovaRoute.PostDetail(postId)) },
                         onDiscoveryClick = { backStack.add(NovaRoute.People) },
                         onHomeClick = { openRoot(NovaRootTab.Home) },
-                        onCreateClick = { openRoot(NovaRootTab.Create) },
+                        onCreateClick = ::openCreation,
                         onProfileClick = { openRoot(NovaRootTab.Profile) },
                         onSessionExpired = ::expireSession,
                     )
@@ -581,6 +642,7 @@ fun NovaApp(
                 NovaRoute.Create -> NavEntry(route) {
                     val user = appState.currentUser
                     CreateHubScreen(
+                        onCreateClick = ::openCreation,
                         displayName = user?.name?.ifBlank { user.username } ?: "Plantupia member",
                         username = user?.username ?: "plantupia",
                         avatarUrl = user?.avatarUrl.orEmpty(),
@@ -602,7 +664,7 @@ fun NovaApp(
                     PulseScreen(
                         onHomeClick = { openRoot(NovaRootTab.Home) },
                         onOrbitClick = { openRoot(NovaRootTab.Orbit) },
-                        onCreateClick = { openRoot(NovaRootTab.Create) },
+                        onCreateClick = ::openCreation,
                         onProfileClick = { openRoot(NovaRootTab.Profile) },
                         onSessionExpired = ::expireSession,
                     )
@@ -613,7 +675,7 @@ fun NovaApp(
                         onPersonClick = { username -> backStack.add(NovaRoute.Person(username)) },
                         onHomeClick = { openRoot(NovaRootTab.Home) },
                         onOrbitClick = { openRoot(NovaRootTab.Orbit) },
-                        onCreateClick = { openRoot(NovaRootTab.Create) },
+                        onCreateClick = ::openCreation,
                         onProfileClick = { openRoot(NovaRootTab.Profile) },
                         onSessionExpired = ::expireSession,
                     )
@@ -814,7 +876,7 @@ fun NovaApp(
                         onLoadMore = peopleOwner::loadMore,
                         onHomeClick = ::openHome,
                         onOrbitClick = { openRoot(NovaRootTab.Orbit) },
-                        onCreateClick = { openRoot(NovaRootTab.Create) },
+                        onCreateClick = ::openCreation,
                         onProfileClick = { backStack.add(NovaRoute.Profile) },
                     )
                 }
@@ -934,7 +996,7 @@ fun NovaApp(
                         },
                         onHomeClick = ::openHome,
                         onOrbitClick = { openRoot(NovaRootTab.Orbit) },
-                        onCreateClick = { openRoot(NovaRootTab.Create) },
+                        onCreateClick = ::openCreation,
                         onEditProfile = {
                             authError = null
                             backStack.add(NovaRoute.EditProfile)
@@ -1010,6 +1072,42 @@ fun NovaApp(
         },
     )
     }
+    }
+    if (showOnboarding && onboardingStore != null && !showHandover) {
+        PlantupiaOnboarding(
+            store = onboardingStore,
+            onFinish = { mode ->
+                onboardingStore.step = -1
+                showOnboarding = false
+                if (mode != null) openPlantCreation(mode)
+            },
+            onBrowseLibrary = {
+                onboardingStore.step = -1
+                showOnboarding = false
+                openRoot(NovaRootTab.Library)
+            },
+        )
+    }
+    if (showingCreation && appState.currentUser != null && !showHandover && !showOnboarding) {
+        PlantupiaCreationSheet(
+            onClose = { showingCreation = false },
+            onAddPlant = { openPlantCreation(PlantupiaCreateMode.ADD_PLANT) },
+            onIdentify = {
+                showingCreation = false
+                identifyFromCreation = true
+                openRoot(NovaRootTab.Health)
+            },
+            onAddSpace = { openPlantCreation(PlantupiaCreateMode.ADD_SPACE) },
+            onRecordCare = { openPlantCreation(PlantupiaCreateMode.OBSERVATION) },
+            onCreateTask = { openPlantCreation(PlantupiaCreateMode.CARE_TASK) },
+            onCommunity = {
+                showingCreation = false
+                if (backStack.lastOrNull() != NovaRoute.Create) {
+                    backStack.remove(NovaRoute.Create)
+                    backStack.add(NovaRoute.Create)
+                }
+            },
+        )
     }
     if (showHandover) {
         androidx.compose.runtime.key(appState.currentUser?.id) {

@@ -69,11 +69,11 @@ MIGRATED_COMPONENT_SEAMS = {
         "NovaIconAsset.Plants",
         "NovaIconAsset.AI",
         "NovaIconAsset.SignatureCreate",
-        "NovaIconAsset.Shop",
+        "NovaIconAsset.Search",
         'label = "Today"',
         'label = "Plants"',
-        'label = "Shop"',
-        'label = "Ask"',
+        'label = "Library"',
+        'label = "Health"',
     ),
     "NovaFeedback.kt": ("MaterialTheme.shapes.extraLarge", "NovaType.bodyCompact", "NovaSpacing.xxxl"),
     "NovaCard.kt": ("MaterialTheme.shapes.large", "NovaSurface", "NovaBorder"),
@@ -159,12 +159,14 @@ for file_name, seams in MIGRATED_COMPONENT_SEAMS.items():
         if seam not in component_text:
             errors.append(f"shared component bypassed Nova design-system foundation: {file_name} -> {seam}")
 
-# Plantupia's agreed hierarchy is AI as a primary route, with Circle kept in context.
+# The consumer roots prioritize the collection, botanical library and plant health.
 bottom_bar = (SHARED_COMPONENTS / "NovaBottomBar.kt").read_text(encoding="utf-8")
-if 'label = "Circle"' in bottom_bar:
-    errors.append("Circle must remain contextual rather than a fifth primary tab")
-if 'NovaRootNavigationSignal.request(NovaRootTab.AI)' not in bottom_bar:
-    errors.append("Fifth Plantupia tab must actually navigate to AI")
+for secondary in ("Circle", "Shop", "Ask"):
+    if f'label = "{secondary}"' in bottom_bar:
+        errors.append(f"{secondary} has its own contextual entry outside primary consumer navigation")
+for route in ("Library", "Health"):
+    if f"NovaRootNavigationSignal.request(NovaRootTab.{route})" not in bottom_bar:
+        errors.append(f"Plantupia bottom bar must navigate to {route}")
 
 if not ICON_CATALOG.is_file():
     errors.append("missing app-owned Nova icon catalog")
@@ -314,7 +316,8 @@ else:
     create_text = CREATE_HUB.read_text(encoding="utf-8")
     for seam in (
         "fun CreateHubScreen(",
-        "NovaTab.Create",
+        "Share with the Circle",
+        "onCreateClick = onCreateClick",
         "StoriesRail(",
         "PulseRail(",
         "RoomsRail(",
@@ -332,6 +335,9 @@ app_host_text = APP_HOST.read_text(encoding="utf-8")
 for seam in (
     "NovaRoute.Orbit ->",
     "NovaRoute.Create ->",
+    "NovaRoute.Library ->",
+    "NovaRoute.Health ->",
+    "PlantupiaCreationSheet(",
     "NovaRoute.Pulse ->",
     "NovaRoute.Tonight ->",
 ):

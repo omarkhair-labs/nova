@@ -62,7 +62,7 @@ import com.nova.app.ui.theme.NovaType
 
 
 // Four fixed top-level sections precede the optional native social media editor.
-internal const val CREATE_FORMAT_ITEM_INDEX = 4
+internal const val CREATE_FORMAT_ITEM_INDEX = 3
 
 private data class CreateHubAction(
     val title: String,
@@ -79,6 +79,7 @@ fun CreateHubScreen(
     username: String,
     avatarUrl: String,
     onCreatePost: () -> Unit,
+    onCreateClick: () -> Unit = {},
     onPersonClick: (String) -> Unit,
     onHomeClick: () -> Unit,
     onOrbitClick: () -> Unit,
@@ -149,10 +150,10 @@ fun CreateHubScreen(
         containerColor = PlantupiaColors.cream,
         bottomBar = {
             NovaBottomBar(
-                selected = NovaTab.Create,
+                selected = null,
                 onHomeClick = onHomeClick,
                 onOrbitClick = onOrbitClick,
-                onCreateClick = {},
+                onCreateClick = onCreateClick,
                 onProfileClick = onProfileClick,
             )
         },
@@ -174,32 +175,8 @@ fun CreateHubScreen(
             item(key = "living-create-heading") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     com.nova.app.feature.plants.PlantupiaAccountHeader(displayName, username, avatarUrl, userId, avatarVariant, onProfileClick)
-                    Text("Create", style = PlantupiaText.pageHeading)
+                    Text("Share with the Circle", style = PlantupiaText.pageHeading)
                 }
-            }
-            item(key = "living-create-private") {
-                CreateIntentGroup(
-                    title = "Private",
-                    hint = "Keep a record of a living thing or begin a new place. These actions stay private.",
-                    featuredFirst = true,
-                    actions = listOf(
-                        CreateHubAction(
-                            "Record care or observation",
-                            "Return to a plant and keep a dated record",
-                            NovaIconAsset.Edit,
-                        ) { enterPlant(PlantupiaCreateMode.OBSERVATION) },
-                        CreateHubAction(
-                            "Add a plant",
-                            "Begin a specimen’s own history",
-                            NovaIconAsset.Create,
-                        ) { enterPlant(PlantupiaCreateMode.ADD_PLANT) },
-                        CreateHubAction(
-                            "New space",
-                            "Begin a private living place",
-                            NovaIconAsset.Home,
-                        ) { enterPlant(PlantupiaCreateMode.ADD_SPACE) },
-                    ),
-                )
             }
             item(key = "living-create-public") {
                 CreateIntentGroup(

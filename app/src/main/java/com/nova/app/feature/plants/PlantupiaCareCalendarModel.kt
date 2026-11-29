@@ -16,6 +16,7 @@ internal data class CareCalendarEntry(
     val title: String,
     val origin: String,
     val recorded: Boolean = false,
+    val eventId: String? = null,
 )
 
 internal fun parseCareCalendarDate(value: String?): LocalDate? =
@@ -38,5 +39,5 @@ internal fun careCalendarEntries(
     reviewed: List<CareCalendarEntry>,
 ): List<CareCalendarEntry> = (personal + reviewed)
     .filter { it.plantId.isNotBlank() }
-    .distinctBy { listOf(it.date.toString(), it.plantId, it.title, it.origin, it.recorded.toString()) }
+    .distinct()
     .sortedWith(compareBy(CareCalendarEntry::date, CareCalendarEntry::plantName, CareCalendarEntry::title))
