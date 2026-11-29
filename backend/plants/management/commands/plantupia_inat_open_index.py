@@ -104,7 +104,7 @@ def crosswalk(path, release, snapshot, checksum, apply):
                             THEN min(external_id)::text ELSE '' END,
                        CASE WHEN bool_and(wcvp_candidates = 1 AND inat_candidates = 1)
                             THEN 'confirmed' ELSE 'quarantine' END,
-                       jsonb_build_object('source', %s, 'snapshot', %s, 'sha256', %s,
+                       jsonb_build_object('source', %s::text, 'snapshot', %s::text, 'sha256', %s::text,
                                           'identity_basis', 'exact accepted scientific name',
                                           'candidate_ids', jsonb_agg(external_id ORDER BY external_id)),
                        CURRENT_TIMESTAMP

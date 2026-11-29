@@ -144,7 +144,10 @@ class PlantCreateSerializer(serializers.ModelSerializer):
             from .botanical.resolution import materialize_species
             taxon = getattr(self, "taxonomy_reference", None)
             existing = BotanicalSpecies.objects.filter(key=key).first()
-            species = existing or (materialize_species(taxon) if taxon else BotanicalSpecies.objects.get(key=key))
+            try:
+                species = existing or (materialize_species(taxon) if taxon else BotanicalSpecies.objects.get(key=key))
+            except ValueError as error:
+                raise serializers.ValidationError({"selected_species_key": str(error)}) from error
             validated_data["selected_species"] = species
             validated_data["species_label"] = species.scientific_name
         return super().create(validated_data)

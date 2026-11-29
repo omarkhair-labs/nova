@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 from .botanical.enrichment import store_gbif
 from .botanical.media import CC0, MediaCandidate, approve_image, qualify
 from .botanical.models import BotanicalFact, BotanicalMedia, BotanicalRelease, BotanicalTaxon
-from .botanical.resolution import active_release, get_accepted, link_catalog
+from .botanical.resolution import active_release, get_accepted, link_catalog, materialize_species
 from .botanical.taxonomy import (
     DISTRIBUTION_SOURCE_FIELDS, NAME_SOURCE_FIELDS, WCVP_LICENSE, normalize_name, sha256_file,
 )
@@ -167,6 +167,23 @@ class GlobalBotanicalTests(TestCase):
         self.assertEqual(detail["knowledge"][0]["state"], "sourced")
         self.assertIsNone(detail["guide"])
         self.assertEqual(BotanicalMedia.objects.filter(primary=True).count(), 1)
+
+    def test_reclassified_external_identifier_reuses_the_existing_species(self):
+        release = self.import_fixture("wcvp-id-test", "Monstera deliciosa")
+        link_catalog(release, apply=True)
+        holder = BotanicalSpecies.objects.get(wcvp_id=801)
+        plant = PlantUnit.objects.create(space=self.space, label="Established plant", selected_species=holder)
+        accepted = BotanicalTaxon.objects.create(
+            release=release, source_id=889, name="Monstera accepted name", normalized="monstera accepted name",
+            family="Araceae", rank="Species", status="Accepted",
+        )
+        BotanicalTaxon.objects.filter(release=release, source_id=801).update(status="Synonym", accepted_id=889)
+        profile = self.client.get(reverse("plantupia-library-taxonomy"), {"q": "Monstera accepted name"}).data
+        self.assertEqual(profile["results"][0]["key"], holder.key)
+        self.assertEqual(materialize_species(accepted).pk, holder.pk)
+        self.assertFalse(BotanicalSpecies.objects.filter(wcvp_id=889).exists())
+        plant.refresh_from_db()
+        self.assertEqual(plant.selected_species_id, holder.pk)
 
     def test_gbif_ambiguous_external_identity_is_quarantined(self):
         release = self.import_fixture("wcvp-gbif-test", "Monstera deliciosa")

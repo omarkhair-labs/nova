@@ -48,6 +48,19 @@ def exact_name_targets(release, name, family=""):
     ).order_by("source_id"))
 
 
+def catalog_links(release, source_ids, species):
+    direct = {row.wcvp_id: row for row in species.filter(wcvp_id__in=source_ids)}
+    synonyms = dict(BotanicalTaxon.objects.filter(
+        release=release, accepted_id__in=source_ids - direct.keys(), status__in=REFERENCE_STATUS[1:],
+        source_id__in=species.exclude(wcvp_id__isnull=True).values("wcvp_id"),
+    ).values_list("source_id", "accepted_id"))
+    historical = {}
+    for row in species.filter(wcvp_id__in=synonyms.keys()):
+        historical.setdefault(synonyms[row.wcvp_id], []).append(row)
+    matches = {**direct, **{target: rows[0] for target, rows in historical.items() if len(rows) == 1}}
+    return matches, {target for target, rows in historical.items() if len(rows) > 1}
+
+
 def source_candidates(release, species):
     # Bypass ambiguous identity guesses and keep the old data authoritative.
     names = [species.scientific_name]
@@ -98,6 +111,11 @@ def link_catalog(release, apply=False):
 
 def materialize_species(taxon):
     from plants.models import BotanicalSpecies
+    links, conflicts = catalog_links(taxon.release, {taxon.source_id}, BotanicalSpecies.objects.all())
+    if conflicts:
+        raise ValueError("Several existing species references resolve here. This match needs review before it can be added.")
+    if taxon.source_id in links:
+        return links[taxon.source_id]
     lifeform = set(taxon.lifeform.casefold().split())
     climate = set(taxon.climate.casefold().split())
     categories = []

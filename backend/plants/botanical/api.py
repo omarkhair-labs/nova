@@ -15,7 +15,7 @@ from plants.models import BotanicalSpecies, CareGuideVersion
 from .models import (
     BotanicalDistribution, BotanicalFact, BotanicalFamilyClassification, BotanicalIdentityMatch, BotanicalMedia, BotanicalTaxon,
 )
-from .resolution import active_release
+from .resolution import active_release, catalog_links
 from .search import search_taxa
 from .taxonomy import WCVP_DOI, normalize_name
 
@@ -70,14 +70,15 @@ def public_photo(asset, request):
         "license_url": asset.license_url,
         "source_url": asset.source_url,
         "identifier": f"{asset.provider}:{asset.provider_id}",
+        "modifications": "Resized and converted to WebP by Plantupia",
     }
 
 
-def catalog_context(items):
+def catalog_context(items, release):
     ids = {taxon.source_id for taxon in items}
     guides = CareGuideVersion.objects.filter(species_id=OuterRef("pk"), published=True)
-    species = {row.wcvp_id: row for row in BotanicalSpecies.objects.filter(wcvp_id__in=ids)
-               .annotate(has_published_guide=Exists(guides)).prefetch_related("aliases")}
+    species, _ = catalog_links(release, ids, BotanicalSpecies.objects.all()
+                               .annotate(has_published_guide=Exists(guides)).prefetch_related("aliases"))
     photos = {row.source_id: row for row in BotanicalMedia.objects.filter(source_id__in=ids, primary=True)}
     names = {}
     for row in BotanicalFact.objects.filter(source_id__in=ids, field="common_name", state="sourced").order_by("language", "value", "id"):
@@ -106,7 +107,7 @@ def taxon_summary(taxon, release, request, context):
 
 
 def taxon_details(taxon, release, request):
-    result = taxon_summary(taxon, release, request, catalog_context([taxon]))
+    result = taxon_summary(taxon, release, request, catalog_context([taxon], release))
     match = BotanicalIdentityMatch.objects.filter(
         release=release, source_id=taxon.source_id, provider="gbif", state="confirmed",
     ).first()
@@ -155,7 +156,7 @@ class BotanicalTaxonomyView(APIView):
         except signing.BadSignature:
             return Response({"cursor": ["The search cursor expired. Start the search again."]}, status=400)
         hits, next_cursor = search_taxa(release, query, after[2:] if after else None)
-        data = catalog_context(hits)
+        data = catalog_context(hits, release)
         cursor = signing.dumps([release.version, normalize_name(query), *next_cursor], salt=CURSOR_SALT) if next_cursor else None
         return Response({**empty, "results": [taxon_summary(item, release, request, data) for item in hits],
                          "next_cursor": cursor}, headers=CACHE_HEADERS)

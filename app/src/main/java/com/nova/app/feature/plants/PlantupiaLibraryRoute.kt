@@ -323,6 +323,9 @@ internal fun PlantupiaSpeciesRoute(
                 if (species.photo != null) {
                     SpeciesImage(species, false, Modifier.fillMaxWidth().heightIn(min = 225.dp).height(290.dp))
                     Text(species.photo.attribution, style = PlantupiaText.supporting)
+                    if (species.photo.modifications.isNotBlank()) {
+                        Text(species.photo.modifications, style = PlantupiaText.supporting)
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BotanicalSourceLink("Photograph source", species.photo.sourceUrl)
                         BotanicalSourceLink("Image license", species.photo.licenseUrl)
