@@ -4,12 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nova.app.feature.plants.data.PlantupiaPlant
+import com.nova.app.feature.plants.data.PlantupiaLibrarySpecies
 
 /**
  * UI-only navigation intent between Nova Create and the real authenticated
  * Plantupia living home. This never creates or publishes a record by itself.
  */
-enum class PlantupiaCreateMode { OBSERVATION, QUESTION, ADD_PLANT, ADD_SPACE }
+enum class PlantupiaCreateMode { OBSERVATION, QUESTION, ADD_PLANT, ADD_SPACE, CARE_TASK }
 
 internal enum class PlantupiaCreationForm { NONE, SPACE, PLANT, ACCESS }
 
@@ -31,7 +32,7 @@ internal fun PlantupiaCreateMode?.creationForm(
 }
 
 internal fun PlantupiaCreateMode?.needsPlantSelection(): Boolean =
-    this == PlantupiaCreateMode.OBSERVATION || this == PlantupiaCreateMode.QUESTION
+    this in setOf(PlantupiaCreateMode.OBSERVATION, PlantupiaCreateMode.QUESTION, PlantupiaCreateMode.CARE_TASK)
 
 /** Only plants with actual write access can fulfill a care or public-question intent. */
 internal fun actionablePlantChoices(plants: List<PlantupiaPlant>): List<PlantupiaPlant> =
@@ -41,11 +42,16 @@ object PlantupiaCreateIntent {
     var pending by mutableStateOf<PlantupiaCreateMode?>(null)
         private set
 
-    fun request(mode: PlantupiaCreateMode) {
+    var species by mutableStateOf<PlantupiaLibrarySpecies?>(null)
+        private set
+
+    fun request(mode: PlantupiaCreateMode, reference: PlantupiaLibrarySpecies? = null) {
+        species = reference
         pending = mode
     }
 
     fun clear() {
         pending = null
+        species = null
     }
 }

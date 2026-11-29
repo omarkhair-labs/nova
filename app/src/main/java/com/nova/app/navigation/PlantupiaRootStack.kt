@@ -2,6 +2,7 @@ package com.nova.app.navigation
 
 internal val plantupiaPrimaryRoutes = setOf(
     NovaRoute.Home, NovaRoute.Plants, NovaRoute.Create, NovaRoute.Shop, NovaRoute.AI, NovaRoute.Orbit,
+    NovaRoute.Health, NovaRoute.Library,
 )
 
 /** Retain each primary entry's saveable state without retaining unrelated subroutes. */

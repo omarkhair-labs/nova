@@ -27,6 +27,8 @@ data class PlantupiaSpace(
     val canAddPlantPermissionReported: Boolean = true,
     val livingSystemsEnabled: Boolean = false,
     val photoIdentificationEnabled: Boolean = false,
+    val environment: String = "",
+    val canRelocatePlants: Boolean = false,
 )
 
 /** A curated reference type; not evidence verifying a customer's physical plant. */
@@ -35,6 +37,8 @@ data class PlantupiaLibrarySpecies(
     val scientificName: String,
     val aliases: List<String>,
     val reviewedGuideAvailable: Boolean,
+    val commonName: String = "",
+    val photo: PlantupiaBotanicalPhoto? = null,
 )
 
 data class PlantupiaPlant(
@@ -202,7 +206,7 @@ class PlantupiaRepository(
     }
 
     /** A new user's first space is owned by that user, not a company admin. */
-    suspend fun createSpace(name: String, description: String, location: String): ApiResult<String> =
+    suspend fun createSpace(name: String, description: String, location: String, environment: String = ""): ApiResult<String> =
         authorized { token ->
             when (val response = api.requestJson(
                 path = "plantupia/spaces/",
@@ -210,7 +214,8 @@ class PlantupiaRepository(
                 body = JSONObject()
                     .put("name", name.trim())
                     .put("description", description.trim())
-                    .put("location_note", location.trim()),
+                    .put("location_note", location.trim())
+                    .apply { if (environment.isNotBlank()) put("environment", environment) },
                 bearerToken = token,
             )) {
                 is ApiResult.Failure -> response
@@ -304,6 +309,22 @@ class PlantupiaRepository(
         }
     }
 
+    internal suspend fun relocatePlant(plantId: String, spaceId: String): ApiResult<Unit> =
+        authorized { token ->
+            when (val response = api.requestJson(
+                path = "plantupia/plants/$plantId/relocate/",
+                method = "POST",
+                body = JSONObject().put("space", spaceId),
+                bearerToken = token,
+            )) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaResponse(response.value) {
+                    requiredPlantupiaId(it, plantId)
+                    require(requiredPlantupiaString(it, "space") == spaceId)
+                }
+            }
+        }
+
     /** Upload a real private photo for an already connected or delivered plant.
 
      * The server applies per-plant care permissions, image normalization and
@@ -391,6 +412,26 @@ class PlantupiaRepository(
             }
         }
 
+    internal suspend fun speciesPage(query: String, category: String, offset: Int): ApiResult<PlantupiaSpeciesPage> =
+        authorized { token ->
+            val term = java.net.URLEncoder.encode(query.trim().take(80), "UTF-8")
+            val filter = java.net.URLEncoder.encode(category, "UTF-8")
+            val path = "plantupia/library/species/?q=$term&category=$filter&offset=$offset"
+            when (val response = api.requestJson(path = path, bearerToken = token)) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaSpeciesPage(response.value, offset)
+            }
+        }
+
+    internal suspend fun speciesProfile(key: String): ApiResult<PlantupiaSpeciesProfile> =
+        authorized { token ->
+            require(key.matches(Regex("[a-zA-Z0-9_-]{1,100}")))
+            when (val response = api.requestJson(path = "plantupia/library/species/$key/", bearerToken = token)) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaSpeciesProfile(response.value, key)
+            }
+        }
+
     suspend fun spaces(): ApiResult<List<PlantupiaSpace>> =
         authorized { token ->
             parseList("plantupia/spaces/", token) { raw ->
@@ -403,6 +444,8 @@ class PlantupiaRepository(
                     canAddPlantPermissionReported = raw.has("can_add_plant"),
                     livingSystemsEnabled = raw.optBoolean("living_systems_enabled"),
                     photoIdentificationEnabled = raw.optBoolean("photo_identification_enabled"),
+                    environment = raw.optString("environment"),
+                    canRelocatePlants = raw.optBoolean("can_relocate_plants"),
                 )
             }
         }

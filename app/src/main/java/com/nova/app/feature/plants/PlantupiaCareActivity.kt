@@ -106,6 +106,7 @@ internal fun PlantupiaCareActivity(accountId: Long, initialDay: LocalDate? = nul
             parseCareCalendarDate(item.optString("date"))?.let { day ->
                 val label = when (item.optString("kind")) {
                     "care" -> "Care recorded"
+                    "task" -> "Care task scheduled"
                     "observation" -> "Observation recorded"
                     "issue" -> "Issue recorded"
                     "outcome" -> "Outcome recorded"

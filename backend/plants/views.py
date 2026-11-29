@@ -75,10 +75,13 @@ class SpacesView(APIView):
                 user=request.user, role=SpaceMember.Role.MANAGER,
             ).values_list("space_id", flat=True)
         )
+        shared_space_ids = set(
+            SpaceMember.objects.filter(space__owner=request.user).values_list("space_id", flat=True)
+        )
         return Response({
             "results": SpaceSerializer(
                 accessible_spaces(request.user), many=True,
-                context={"request": request, "manager_space_ids": manager_space_ids},
+                context={"request": request, "manager_space_ids": manager_space_ids, "shared_space_ids": shared_space_ids},
             ).data
         })
 
@@ -237,6 +240,50 @@ class PlantDetailView(APIView):
         return Response(PlantSerializer(
             plant, context={"request": request, "editable_space_ids": {plant.space_id}},
         ).data)
+
+
+class PlantRelocationView(APIView):
+    """Relocate a privately owned specimen without transferring access to its history."""
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, plant_id):
+        target = parse_plantupia_uuid(request.data.get("space"))
+        if target is None:
+            return Response({"space": ["Choose a destination space."]}, status=400)
+        plant = get_object_or_404(
+            PlantUnit.objects.select_for_update(), pk=plant_id, space__owner=request.user,
+        )
+        if not plant.is_active or hasattr(plant, "installation_manifest_row"):
+            return Response({"detail": "Only active personal plants can be moved."}, status=409)
+        allowed = Space.objects.filter(
+            owner=request.user, pk__in={plant.space_id, target}, memberships__isnull=True,
+        )
+        locked = {
+            space.pk: space for space in Space.objects.select_for_update().filter(pk__in=allowed.values("pk")).order_by("pk")
+        }
+        if plant.space_id not in locked or target not in locked:
+            return Response({"detail": "Choose one of your own unshared spaces."}, status=404)
+        if plant.space_id != target:
+            previous = locked[plant.space_id]
+            plant.space_id = target
+            plant.placement_note = ""
+            plant.save(update_fields=("space", "placement_note"))
+            PlantEvent.objects.create(
+                plant=plant, actor=request.user, kind=PlantEvent.Kind.OBSERVATION,
+                evidence_type=PlantEvent.Evidence.REPORTED, observed_at=timezone.now(),
+                note=f"Moved from {previous.name} to {locked[target].name}.",
+            )
+        return Response(PlantSerializer(
+            plant, context={"request": request, "editable_space_ids": {plant.space_id}},
+        ).data)
+
+
+def parse_plantupia_uuid(value):
+    try:
+        return UUID(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
 
 
 class PlantCoverPhotoView(APIView):

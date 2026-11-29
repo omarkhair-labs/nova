@@ -7,6 +7,16 @@ from .models import BotanicalSpecies, PlantEvent, PlantUnit, Space, SpaceMember
 class SpaceSerializer(serializers.ModelSerializer):
     # Create permission is distinct from read access and from recording care.
     living_systems_enabled = serializers.SerializerMethodField()
+    can_relocate_plants = serializers.SerializerMethodField()
+
+    def get_can_relocate_plants(self, space):
+        request = self.context.get("request")
+        if request is None or space.owner_id != request.user.pk:
+            return False
+        shared_space_ids = self.context.get("shared_space_ids")
+        if shared_space_ids is not None:
+            return space.pk not in shared_space_ids
+        return not space.memberships.exists()
     photo_identification_enabled = serializers.SerializerMethodField()
 
     def get_photo_identification_enabled(self, space):
@@ -19,7 +29,7 @@ class SpaceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Space
-        fields = ("id", "name", "description", "location_note", "can_add_plant", "living_systems_enabled", "photo_identification_enabled")
+        fields = ("id", "name", "description", "location_note", "environment", "can_add_plant", "can_relocate_plants", "living_systems_enabled", "photo_identification_enabled")
 
     def get_can_add_plant(self, space):
         request = self.context.get("request")
@@ -40,7 +50,7 @@ class SpaceUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Space
-        fields = ("name", "description", "location_note")
+        fields = ("name", "description", "location_note", "environment")
         extra_kwargs = {
             "name": {"required": False},
             "description": {"required": False},
@@ -86,7 +96,7 @@ class PlantSerializer(serializers.ModelSerializer):
 class SpaceCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Space
-        fields = ("id", "name", "description", "location_note")
+        fields = ("id", "name", "description", "location_note", "environment")
         read_only_fields = ("id",)
 
     def validate_name(self, value):
@@ -116,8 +126,9 @@ class PlantCreateSerializer(serializers.ModelSerializer):
     def validate_selected_species_key(self, key):
         if not key:
             return ""
-        if not BotanicalSpecies.objects.filter(key=key, guides__published=True).exists():
-            raise serializers.ValidationError("Choose a published species from the library or leave it unknown.")
+        from .species_library import visible_species
+        if not visible_species().filter(key=key).exists():
+            raise serializers.ValidationError("Choose a species from the library or leave it unknown.")
         return key
 
     def create(self, validated_data):
@@ -191,6 +202,12 @@ class PlantEventSerializer(serializers.ModelSerializer):
         follow_up_on = attrs.get("follow_up_on")
         if follow_up_on and follow_up_on < timezone.localdate():
             raise serializers.ValidationError({"follow_up_on": "Choose today or a future check-in date."})
+        if attrs.get("kind") == PlantEvent.Kind.TASK:
+            if not follow_up_on:
+                raise serializers.ValidationError({"follow_up_on": "Choose a due date for this care task."})
+            if not attrs.get("note", "").strip() or attrs.get("photo"):
+                raise serializers.ValidationError({"note": "Give the care task a title."})
+            attrs["evidence_type"] = PlantEvent.Evidence.REPORTED
         source = attrs.get("follow_up_for")
         if source is not None:
             plant = self.context.get("plant")

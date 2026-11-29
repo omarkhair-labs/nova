@@ -10,6 +10,7 @@ enum class PlantupiaCareAction(val label: String, val recordedText: String) {
     PRUNED("Pruned", "Pruned the plant"),
     MOVED("Moved", "Moved the plant to another spot"),
     FERTILIZED("Fertilized", "Fertilized the plant"),
+    CLEANED("Cleaned", "Cleaned the plant"),
     REPOTTED("Repotted", "Repotted the plant"),
 }
 

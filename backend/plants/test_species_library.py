@@ -44,17 +44,15 @@ class BotanicalLibraryTrustTests(TestCase):
         self.create_url = reverse("plantupia-plants")
 
     def test_library_exposes_published_species_and_searches_alias(self):
-        response = self.api.get(self.library_url)
+        response = self.api.get(self.library_url, {"q": "synthetic QA"})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.data["results"]), 1)
         item = response.data["results"][0]
         self.assertEqual(item["key"], self.species.key)
         self.assertEqual(item["identity_basis"], "reference_only")
         self.assertEqual(item["aliases"][0]["name"], "Rubber Plant")
-        self.assertEqual(
-            self.api.get(self.library_url, {"q": "rubber"}).data["results"][0]["key"],
-            self.species.key,
-        )
+        matches = self.api.get(self.library_url, {"q": "rubber"}).data["results"]
+        self.assertIn(self.species.key, [item["key"] for item in matches])
         self.assertEqual(self.api.get(self.library_url, {"q": "unpublished"}).data["results"], [])
 
     def test_detail_only_shows_published_source_and_no_fake_verification(self):

@@ -126,7 +126,7 @@ class SpeciesRecognitionView(ResearchView):
             raise serializers.ValidationError("Choose two readable photographs.") from exc
         name, genus = review(images, engine)
         species = visible_species().filter(scientific_name__iexact=name).first() if name else None
-        guides = visible_species().filter(scientific_name__istartswith=genus + " ")[:5] if genus else []
+        guides = visible_species().filter(scientific_name__istartswith=genus + " ", has_published_guide=True)[:5] if genus else []
         return Response({"candidate": {"key": species.key if species else None, "scientific_name": name}
                          if name else None, "genus": genus,
                          "genus_guides": [{"key": s.key, "scientific_name": s.scientific_name} for s in guides],

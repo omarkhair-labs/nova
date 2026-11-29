@@ -9,3 +9,19 @@ internal fun plantupiaCollectionIncludes(filter: String, nextFollowUpOn: String,
         "no_photo" -> coverPhoto.isBlank()
         else -> true
     }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@androidx.compose.runtime.Composable
+internal fun PlantupiaCollectionNavigation(selected: String, onSelect: (String) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        listOf("Plants", "Spaces", "Photos", "Care").forEach { label ->
+            androidx.compose.material3.FilterChip(
+                selected = selected == label,
+                onClick = { onSelect(label) },
+                label = { androidx.compose.material3.Text(label) },
+            )
+        }
+    }
+}

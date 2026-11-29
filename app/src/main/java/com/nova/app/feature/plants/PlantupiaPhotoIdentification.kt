@@ -16,6 +16,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun PlantupiaPhotoIdentification(repository: PlantupiaRepository, whole: Uri,
+                                         selectionLabel: String = "Use as my selection",
                                          onChoose: (String, String) -> Unit) {
     val context = LocalContext.current
     var detail by remember { mutableStateOf<Uri?>(null) }
@@ -33,7 +34,7 @@ internal fun PlantupiaPhotoIdentification(repository: PlantupiaRepository, whole
             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(120.dp))
         key(second) {
             PlantupiaSpeciesReview(analyse = { repository.identifyPlantPhotos(whole, second) },
-                current = repository::isCurrentSession, onChoose = onChoose)
+                current = repository::isCurrentSession, selectionLabel = selectionLabel, onChoose = onChoose)
         }
     }
     if (open) PlantupiaCaptureStudio(plantName = "Leaf or flower on the same plant",
@@ -48,6 +49,7 @@ internal fun PlantupiaPhotoIdentification(repository: PlantupiaRepository, whole
 
 @Composable
 internal fun PlantupiaSpeciesReview(analyse: suspend () -> ApiResult<JSONObject>, current: () -> Boolean,
+                                   selectionLabel: String = "Use as my selection",
                                    onChoose: ((String, String) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
@@ -88,8 +90,8 @@ internal fun PlantupiaSpeciesReview(analyse: suspend () -> ApiResult<JSONObject>
     if (message.isNotBlank()) Text(message, style = PlantupiaText.supporting)
     match?.let { (key, name) ->
         Text("Suggested plant type · $name", style = PlantupiaText.itemTitle)
-        if (onChoose != null && key.isNotBlank()) TextButton(onClick = { onChoose(key, name) }) { Text("Use as my selection") }
-        else if (onChoose != null) Text("No published care guide for this match.", style = PlantupiaText.supporting)
+        if (onChoose != null && key.isNotBlank()) TextButton(onClick = { onChoose(key, name) }) { Text(selectionLabel) }
+        else if (onChoose != null) Text("This match has no species profile in the library yet.", style = PlantupiaText.supporting)
     }
     if (related.isNotEmpty() && onChoose != null) {
         Text("Compare published types in this genus", style = PlantupiaText.supporting)

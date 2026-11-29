@@ -83,16 +83,17 @@ class PlantupiaCoreRootsInstrumentedTest {
         assertTrue("The unclaimed seed customer must have an empty inventory.",
             initialPlants is ApiResult.Success && initialPlants.value.isEmpty())
 
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("01-customer-today")
         tab("Plants")
         awaitText("My plants")
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("02-customer-plants")
 
-        tab("Create")
-        awaitText("Record care or observation")
+        clickText("Create")
+        awaitText("Create care task")
         capture("03-create")
+        clickText("Share with the Circle")
         scrollToText("Explore the Circle")
         capture("04-create-public")
         clickText("Explore the Circle")
@@ -132,7 +133,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         pressBack()
         awaitText("My Plantupia")
 
-        tab("Shop")
+        clickText("Shop")
         awaitText("Search products")
         scrollToText("No products are currently published for this account.").assertIsDisplayed()
         capture("11-shop-empty")
@@ -141,7 +142,9 @@ class PlantupiaCoreRootsInstrumentedTest {
         scrollToText("Nothing saved yet")
         capture("12-shop-cart")
 
-        tab("Ask")
+        tab("Health")
+        awaitText("Plant health")
+        clickText("Open Plantupia assistant")
         awaitText("Ask Plantupia")
         // This seed has no paid/preview entitlement or configured AI provider.
         // Capture its real unavailable/access surface, without sending a question.
@@ -154,7 +157,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         awaitNode(hasText("Done") and hasClickAction()).assertIsDisplayed().performClick()
         awaitText("Ask Plantupia")
         tab("Today")
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("14-today-return")
 
         val finalPlants = runBlocking { repository.plants() }
@@ -193,9 +196,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         tab("Plants")
         awaitText("My plants")
         awaitText(requireNotNull(ownSpace).name)
-        // The space switcher and hero repeat the actual name; the last match is
-        // the content-sized hero, whose long title must stay reachable at 2x text.
-        compose.onAllNodesWithText(ownSpace.name).onLast().performScrollTo().assertIsDisplayed()
+        scrollToText(ownSpace.name).assertIsDisplayed()
         capture("16-owner-plants")
         openProfile()
         awaitText("My Plantupia")
@@ -289,6 +290,8 @@ class PlantupiaCoreRootsInstrumentedTest {
             assertTrue("Only both expected layouts may exist on this repeat pass.", initialRevision == 2)
         }
         tab("Plants")
+        clickText("Spaces")
+        clickText("Room and light studies")
         clickText("Explore this place")
         scrollToText("Reported room", substring = true)
         compose.onNodeWithContentDescription("Floor plan with 1 recorded plants and 1 windows").assertExists()
@@ -379,6 +382,68 @@ class PlantupiaCoreRootsInstrumentedTest {
         else awaitNode(hasContentDescription("$dayLabel,", substring = true)).assertIsSelected()
         scrollToText("Observation recorded")
         capture("25-calendar-visit-return")
+    }
+
+    @Test fun consumerLibrarySpaceAndCareTaskUseRealRecords() {
+        val suffix = UUID.randomUUID().toString().take(8)
+        val result = runBlocking {
+            AuthRemoteDataSource(NovaApiClient(NovaMessagingRepository.PRODUCTION_API_URL)).register(
+                "consumer-$suffix@plantupia.example.test", "Local-fixture-$suffix!", "qa_consumer_$suffix", "Consumer QA",
+            )
+        }
+        assertTrue("A disposable user must register on loopback.", result is ApiResult.Success)
+        val session = (result as ApiResult.Success).value
+        val store = NovaSessionStore(context)
+        assertTrue(store.save(store.beginLogin(), session))
+        PlantupiaOnboardingStore(context, session.user.id).step = 0
+        val repository = PlantupiaRepository(context)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        awaitText("A place for what grows")
+        capture("26-consumer-onboarding")
+        clickText("Continue")
+        clickText("Indoors")
+        fillScenario("City or area (optional)", "Beni Suef")
+        clickText("Continue")
+        clickText("Explore the botanical library")
+        awaitText("Botanical library")
+        capture("27-consumer-library")
+        fillScenario("Search by plant name", "Monstera deliciosa")
+        clickText("Monstera deliciosa")
+        awaitText("Add to my plants")
+        capture("28-consumer-species")
+        clickText("Add to my plants")
+        awaitText("Add space")
+        clickText("Indoor")
+        clickText("Custom")
+        fillScenario("Space name *", "QA Reading room")
+        capture("29-consumer-space")
+        clickText("Continue")
+        awaitText("Beni Suef")
+        clickText("Create space & continue")
+        awaitText("A name and a place")
+        fillScenario("Plant name *", "QA Monstera")
+        clickText("Continue")
+        capture("30-consumer-plant")
+        clickText("Add plant")
+        awaitText("QA Monstera")
+
+        clickText("Create")
+        clickText("Create care task")
+        clickText("Clean leaves")
+        clickText("Schedule task")
+        compose.waitUntil(30_000) {
+            val list = runBlocking { repository.plants() } as? ApiResult.Success
+            list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
+        }
+        capture("31-consumer-task")
+        tab("Health")
+        clickText("Roots")
+        clickText("Possible root rot")
+        scrollToText("University of Maryland Extension")
+        capture("32-consumer-health")
+        val plants = runBlocking { repository.plants() } as ApiResult.Success
+        assertTrue(plants.value.single().name == "QA Monstera")
     }
 
     private fun fillScenario(label: String, value: String) {
