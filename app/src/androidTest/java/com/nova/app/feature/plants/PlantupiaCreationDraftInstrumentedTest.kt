@@ -50,7 +50,7 @@ class PlantupiaCreationDraftInstrumentedTest {
         compose.onNodeWithText("Continue").performScrollTo().performClick()
         compose.onNodeWithText("Location (optional)").performScrollTo().performTextInput("Draft room")
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("A little context").assertExists()
+        compose.onNodeWithText("Space details").assertExists()
         compose.onNodeWithText("FICTIONAL QA window desk").assertExists()
         compose.onNodeWithText("Location (optional)").assertTextContains("Draft room")
         compose.onNodeWithText("Back").performClick()

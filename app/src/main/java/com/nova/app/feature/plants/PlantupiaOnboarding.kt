@@ -92,7 +92,7 @@ internal fun PlantupiaOnboarding(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (step > 0) TextButton(onClick = { selectStep(step - 1) }) { Text("Back") }
                     else Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { onFinish(null) }) { Text("Skip for now") }
+                    TextButton(onClick = { onFinish(null) }) { Text("Skip setup") }
                 }
                 when (step) {
                     0 -> {

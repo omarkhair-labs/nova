@@ -58,3 +58,11 @@ Category counts overlap. Indoor 19, outdoor 26, succulents 9, cacti 4, flowering
 - The first [Nova CI run](https://github.com/omarkhair-labs/nova/actions/runs/46292543213) surfaced an outdated navigation architecture rule. The first [native craft run](https://github.com/omarkhair-labs/nova/actions/runs/46292543214) surfaced two Kotlin compile errors. The follow-up aligns the architecture rule with the new roots and fixes both compile errors.
 - Device evidence and remaining acceptance are tracked on PR #334. Available local backend results apply to disposable data. The production catalog size, production provider activation and existing live accounts require environment-specific verification.
 - In-app care and habitat coverage remains bounded by existing published guide records. The app has no live weather provider, invitation-backed care sharing, or independently reviewed new care-guide corpus in this branch. Native dark-theme parity and a larger real-specimen photo identification validation remain open.
+
+## Follow-up verification work
+
+Commit `f074e0051f0b5e23f1c7f71e0da740bd050f5347` fixed the first compile and architecture failures. Its [native craft run](https://github.com/omarkhair-labs/nova/actions/runs/46292959944) and [emulator run](https://github.com/omarkhair-labs/nova/actions/runs/46292959965) both progressed through native assembly to emulator testing.
+
+The Android build bundles optimized WebP copies of the 41 catalog and six health reference photos. The assets carry a per-photo credited manifest, and the native detail pages link to the photographer's source and license. This lets the photos render on the network-isolated QA emulator while Django serves the catalog through loopback. The app still needs authenticated catalog data for browsing and private saves.
+
+The care calendar now projects all pending items in the period from the existing event rows, including multiple tasks for one plant, and keeps completed items in Living History. Plant relocation locks the private source and destination consistently and checks membership after taking those locks.

@@ -11,8 +11,11 @@ class PlantupiaRootStackTest {
         assertEquals(listOf(NovaRoute.Home, NovaRoute.Shop, NovaRoute.Plants), plantupiaRootStack(shop, NovaRoute.Plants))
         assertEquals(3, plantupiaRootStack(shop, NovaRoute.Shop).size)
     }
-    @Test fun aiIsPrimaryButCircleRemainsAContextualRoot() {
-        val initial = listOf(NovaRoute.Home, NovaRoute.Plants)
+    @Test fun botanicalAndHealthRootsRetainTheExistingContextualRoutes() {
+        val start = listOf(NovaRoute.Home, NovaRoute.Plants)
+        val library = plantupiaRootStack(start, NovaRoute.Library)
+        val initial = plantupiaRootStack(library + NovaRoute.Species("monstera-deliciosa"), NovaRoute.Health)
+        assertEquals(start + listOf(NovaRoute.Library, NovaRoute.Health), initial)
         val ai = plantupiaRootStack(initial, NovaRoute.AI)
         assertEquals(initial + NovaRoute.AI, ai)
         assertEquals(ai, plantupiaRootStack(ai, NovaRoute.AI))

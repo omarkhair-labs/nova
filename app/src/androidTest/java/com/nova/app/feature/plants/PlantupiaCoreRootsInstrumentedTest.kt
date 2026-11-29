@@ -402,15 +402,21 @@ class PlantupiaCoreRootsInstrumentedTest {
         awaitText("A place for what grows")
         capture("26-consumer-onboarding")
         clickText("Continue")
+        scenario!!.recreate()
+        awaitText("Where do you grow?")
         clickText("Indoors")
+        clickText("Use approximate location")
+        dismissLocationPermission()
+        awaitText("Enter a city or area below, or continue without a location.")
         fillScenario("City or area (optional)", "Beni Suef")
         clickText("Continue")
         clickText("Explore the botanical library")
         awaitText("Botanical library")
         capture("27-consumer-library")
         fillScenario("Search by plant name", "Monstera deliciosa")
-        clickText("Monstera deliciosa")
+        clickText("Swiss Cheese Plant")
         awaitText("Add to my plants")
+        awaitNode(hasContentDescription("Monstera deliciosa")).performScrollTo().assertIsDisplayed()
         capture("28-consumer-species")
         clickText("Add to my plants")
         awaitText("Add space")
@@ -426,24 +432,43 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Continue")
         capture("30-consumer-plant")
         clickText("Add plant")
+        awaitText("Overview")
         awaitText("QA Monstera")
 
         clickText("Create")
         clickText("Create care task")
         clickText("Clean leaves")
+        capture("31-consumer-task")
         clickText("Schedule task")
         compose.waitUntil(30_000) {
             val list = runBlocking { repository.plants() } as? ApiResult.Success
             list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
         }
-        capture("31-consumer-task")
         tab("Health")
         clickText("Roots")
         clickText("Possible root rot")
         scrollToText("University of Maryland Extension")
+        clickText("Leaves")
+        clickText("Spider mites")
+        awaitNode(hasContentDescription("Tetranychus urticae")).performScrollTo().assertIsDisplayed()
         capture("32-consumer-health")
         val plants = runBlocking { repository.plants() } as ApiResult.Success
         assertTrue(plants.value.single().name == "QA Monstera")
+    }
+
+    private fun dismissLocationPermission() {
+        fun findDeny(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.viewIdResourceName?.endsWith(":id/permission_deny_button") == true) return node
+            for (index in 0 until node.childCount) findDeny(node.getChild(index))?.let { return it }
+            return null
+        }
+        compose.waitUntil(15_000) {
+            val deny = findDeny(instrumentation.uiAutomation.rootInActiveWindow)
+            deny?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true ||
+                compose.onAllNodes(hasText("Enter a city or area below, or continue without a location."))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun fillScenario(label: String, value: String) {

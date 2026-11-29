@@ -1,4 +1,4 @@
-"""One authenticated calendar projection over real Living History observations.
+"""One authenticated calendar projection over private records and pending care.
 
 This is read-only. It never invents tasks, infers watering, grants access to
 another person's plant, or copies care events to a second datastore.
@@ -41,7 +41,16 @@ class PlantCareCalendarHistoryView(APIView):
             .annotate(count=Count("id"))
             .order_by("day", "plant_id", "kind")
         )
-        plant_ids = {row["plant_id"] for row in rows}
+        planned_limit = 500
+        planned = list(
+            PlantEvent.objects.filter(
+                plant_id__in=visible, plant__is_active=True,
+                follow_up_on__range=(start, end), follow_up_completed_at__isnull=True,
+            )
+            .values("id", "follow_up_on", "plant_id", "plant__label", "kind", "note")
+            .order_by("follow_up_on", "plant_id", "id")[:planned_limit + 1]
+        )
+        plant_ids = {row["plant_id"] for row in rows + planned}
         nicknames = dict(
             PlantNickname.objects.filter(user=request.user, plant_id__in=plant_ids)
             .values_list("plant_id", "nickname")
@@ -57,7 +66,18 @@ class PlantCareCalendarHistoryView(APIView):
             }
             for row in rows
         ]
+        pending = [
+            {
+                "id": str(row["id"]),
+                "date": row["follow_up_on"].isoformat(),
+                "plant_id": str(row["plant_id"]),
+                "plant_name": nicknames.get(row["plant_id"]) or row["plant__label"],
+                "kind": row["kind"],
+                "title": row["note"] if row["kind"] == PlantEvent.Kind.TASK else "",
+            }
+            for row in planned[:planned_limit]
+        ]
         return Response(
-            {"results": result},
+            {"results": result, "planned": pending, "planned_truncated": len(planned) > planned_limit},
             headers={"Cache-Control": "private, no-store", "Vary": "Authorization, Cookie"},
         )

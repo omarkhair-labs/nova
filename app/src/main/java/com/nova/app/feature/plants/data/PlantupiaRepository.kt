@@ -533,8 +533,8 @@ class PlantupiaRepository(
     private fun calendarZoneQuery(): String =
         "&calendar_zone=" + java.net.URLEncoder.encode(java.time.ZoneId.systemDefault().id, "UTF-8")
 
-    /** One bounded, read-only projection of actual Living History events in the visible grid. */
-    suspend fun calendarHistory(from: String, through: String): ApiResult<List<JSONObject>> =
+    /** One bounded, read-only projection of private history and pending care in the visible grid. */
+    internal suspend fun calendarPeriod(from: String, through: String): ApiResult<PlantupiaCalendarPeriod> =
         authorized { token ->
             when (val response = api.requestJson(
                 path = "plantupia/care-calendar/history/?from=$from&to=$through" + calendarZoneQuery(),
@@ -542,7 +542,7 @@ class PlantupiaRepository(
             )) {
                 is ApiResult.Failure -> response
                 is ApiResult.Success -> parsePlantupiaResponse(response.value) { body ->
-                    plantupiaCalendarHistoryRows(body)
+                    plantupiaCalendarPeriod(body)
                 }
             }
         }

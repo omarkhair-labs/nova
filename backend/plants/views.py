@@ -252,17 +252,18 @@ class PlantRelocationView(APIView):
         if target is None:
             return Response({"space": ["Choose a destination space."]}, status=400)
         plant = get_object_or_404(
-            PlantUnit.objects.select_for_update(), pk=plant_id, space__owner=request.user,
+            PlantUnit.objects.select_for_update(of=("self",)), pk=plant_id, space__owner=request.user,
         )
         if not plant.is_active or hasattr(plant, "installation_manifest_row"):
             return Response({"detail": "Only active personal plants can be moved."}, status=409)
         allowed = Space.objects.filter(
-            owner=request.user, pk__in={plant.space_id, target}, memberships__isnull=True,
+            owner=request.user, pk__in={plant.space_id, target},
         )
         locked = {
             space.pk: space for space in Space.objects.select_for_update().filter(pk__in=allowed.values("pk")).order_by("pk")
         }
-        if plant.space_id not in locked or target not in locked:
+        if (plant.space_id not in locked or target not in locked
+                or SpaceMember.objects.filter(space_id__in=locked).exists()):
             return Response({"detail": "Choose one of your own unshared spaces."}, status=404)
         if plant.space_id != target:
             previous = locked[plant.space_id]

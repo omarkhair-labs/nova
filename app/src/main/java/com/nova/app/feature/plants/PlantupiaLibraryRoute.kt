@@ -2,6 +2,8 @@
 
 package com.nova.app.feature.plants
 
+import android.content.SharedPreferences
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,14 +15,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.nova.app.core.network.ApiResult
 import com.nova.app.feature.plants.data.PlantupiaLibrarySpecies
 import com.nova.app.feature.plants.data.PlantupiaRepository
@@ -53,9 +53,15 @@ internal fun PlantupiaLibraryRoute(
 ) {
     val context = LocalContext.current
     val repository = remember(context, accountId) { PlantupiaRepository(context.applicationContext) }
-    val recent = remember(context, accountId) {
-        val stored = context.getSharedPreferences("plantupia_species_history", 0).getString(accountId.toString(), null)
-        runCatching { JSONArray(stored ?: "[]") }.getOrDefault(JSONArray())
+    val preferences = remember(context) { context.getSharedPreferences("plantupia_species_history", 0) }
+    val accountKey = accountId.toString()
+    var recent by remember(accountId) { mutableStateOf(readRecentSpecies(preferences, accountKey)) }
+    DisposableEffect(preferences, accountKey) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
+            if (key == accountKey) recent = readRecentSpecies(source, accountKey)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val preferredCollections = remember(context, accountId) { PlantupiaOnboardingStore(context, accountId).settings }
     var query by rememberSaveable(accountId) { mutableStateOf("") }
@@ -215,13 +221,12 @@ private fun SpeciesImage(species: PlantupiaLibrarySpecies, thumbnail: Boolean, m
                 if (thumbnail) NovaIcon(NovaIconAsset.Plants, null, Modifier.size(25.dp), tint = PlantupiaColors.forest)
                 else Text("Photograph unavailable", style = PlantupiaText.supporting)
             }
-            if (photo != null) AsyncImage(
-                model = if (thumbnail) photo.thumbnail else photo.url,
-                contentDescription = if (thumbnail) null else species.scientificName,
-                contentScale = if (thumbnail) ContentScale.Crop else ContentScale.Fit,
+            if (photo != null) PlantupiaBotanicalImage(
+                photo = photo,
+                contentDescription = species.scientificName.takeIf { loaded && !thumbnail },
                 modifier = Modifier.matchParentSize(),
-                onSuccess = { loaded = true },
-                onError = { loaded = false },
+                thumbnail = thumbnail,
+                onLoad = { loaded = it },
             )
         }
     }
@@ -246,9 +251,7 @@ internal fun PlantupiaSpeciesRoute(
             is ApiResult.Success -> if (repository.isCurrentSession()) {
                 profile = result.value
                 val preferences = context.getSharedPreferences("plantupia_species_history", 0)
-                val previous = runCatching {
-                    JSONArray(preferences.getString(accountId.toString(), "[]"))
-                }.getOrDefault(JSONArray())
+                val previous = readRecentSpecies(preferences, accountId.toString())
                 val updated = JSONArray().put(JSONObject().put("key", speciesKey).put("name", result.value.species.displayName()))
                 for (index in 0 until previous.length()) {
                     val entry = previous.optJSONObject(index) ?: continue
@@ -348,6 +351,9 @@ internal fun BotanicalSourceLink(label: String, url: String) {
     val handler = LocalUriHandler.current
     TextButton(onClick = { runCatching { handler.openUri(url) } }) { Text(label) }
 }
+
+private fun readRecentSpecies(preferences: SharedPreferences, key: String): JSONArray =
+    runCatching { JSONArray(preferences.getString(key, "[]")) }.getOrDefault(JSONArray())
 
 private fun PlantupiaLibrarySpecies.displayName() =
     commonName.ifBlank { aliases.firstOrNull().orEmpty() }.ifBlank { scientificName }.replaceFirstChar(Char::uppercase)

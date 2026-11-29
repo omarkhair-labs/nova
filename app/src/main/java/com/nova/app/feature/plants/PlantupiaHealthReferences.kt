@@ -25,6 +25,7 @@ internal val plantHealthReferences = listOf(
             "(c) Jeff Clark, some rights reserved (CC BY)",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://www.inaturalist.org/observations/416201982",
+            identifier = "766461466",
         ),
         photoCaption = "Tetranychus urticae"
     ),
@@ -36,6 +37,7 @@ internal val plantHealthReferences = listOf(
             "(c) Melissa Meadows, some rights reserved (CC BY)",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://www.inaturalist.org/observations/409973431",
+            identifier = "753911816",
         ),
         photoCaption = "Planococcus citri"
     ),
@@ -47,6 +49,7 @@ internal val plantHealthReferences = listOf(
             "(c) Mark Richman, some rights reserved (CC BY)",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://www.inaturalist.org/observations/416588930",
+            identifier = "767238377",
         ),
         photoCaption = "Coccus hesperidum"
     ),
@@ -58,6 +61,7 @@ internal val plantHealthReferences = listOf(
             "(c) RAP, some rights reserved (CC BY)",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://www.inaturalist.org/observations/411147058",
+            identifier = "756304359",
         ),
         photoCaption = "Aphis gossypii"
     ),
@@ -69,6 +73,7 @@ internal val plantHealthReferences = listOf(
             "(c) Igor Balashov, some rights reserved (CC BY)",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://www.inaturalist.org/observations/338861920",
+            identifier = "616323973",
         ),
         photoCaption = "Bradysia impatiens"
     ),
@@ -84,6 +89,7 @@ internal val plantHealthReferences = listOf(
             "no rights reserved",
             "https://creativecommons.org/publicdomain/zero/1.0/",
             "https://www.inaturalist.org/observations/409921206",
+            identifier = "753807078",
         ),
         photoCaption = "Podosphaera xanthii"
     ),

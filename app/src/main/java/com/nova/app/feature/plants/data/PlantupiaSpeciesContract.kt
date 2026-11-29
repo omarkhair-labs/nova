@@ -10,6 +10,7 @@ data class PlantupiaBotanicalPhoto(
     val attribution: String,
     val licenseUrl: String,
     val sourceUrl: String,
+    val identifier: String = "",
 )
 
 internal data class PlantupiaSpeciesPage(
@@ -57,7 +58,7 @@ private fun parseSpecies(raw: JSONObject): PlantupiaLibrarySpecies {
         val license = image.optString("license_url")
         val source = image.optString("source_url")
         if (listOf(url, thumbnail, license, source).all { it.startsWith("https://") } && author.isNotBlank()) {
-            PlantupiaBotanicalPhoto(url, thumbnail, author, license, source)
+            PlantupiaBotanicalPhoto(url, thumbnail, author, license, source, image.optString("identifier"))
         } else null
     }
     return PlantupiaLibrarySpecies(

@@ -85,6 +85,12 @@ class ConsumerExperienceTests(TestCase):
         self.assertEqual(planned.data["evidence_type"], "reported")
         self.assertIsNone(planned.data["follow_up_completed_at"])
         event_id = planned.data["id"]
+        calendar = reverse("plantupia-care-calendar-history")
+        filters = {"from": due.isoformat(), "to": (due + timedelta(days=3)).isoformat()}
+        self.assertEqual(self.api.get(calendar, filters).data["planned"][0]["title"], body["note"])
+        self.api.force_authenticate(self.other)
+        self.assertEqual(self.api.get(calendar, filters).data["planned"], [])
+        self.api.force_authenticate(self.owner)
         snoozed = self.api.patch(reverse("plantupia-follow-up-date", args=[self.plant.pk, event_id]), {
             "follow_up_on": (due + timedelta(days=2)).isoformat(),
         })
@@ -95,4 +101,5 @@ class ConsumerExperienceTests(TestCase):
         }
         self.assertEqual(self.api.post(path, outcome, format="multipart").status_code, 201)
         self.assertIsNotNone(PlantEvent.objects.get(pk=event_id).follow_up_completed_at)
+        self.assertEqual(self.api.get(calendar, filters).data["planned"], [])
         self.assertIn(self.api.post(path, outcome, format="multipart").status_code, (400, 409))

@@ -24,6 +24,7 @@ import com.nova.app.feature.plants.data.PlantupiaRepository
 import com.nova.app.ui.components.NovaBottomBar
 import com.nova.app.ui.components.NovaIconButton
 import com.nova.app.ui.components.NovaTab
+import com.nova.app.ui.icons.NovaIcon
 import com.nova.app.ui.icons.NovaIconAsset
 
 @Composable
@@ -147,14 +148,12 @@ internal fun PlantupiaHealthRoute(
                 }
             }
             plantHealthReferences.filter { part.isBlank() || part in it.parts }.forEach { issue ->
-                PlantupiaActionRow(
-                    icon = NovaIconAsset.Info, title = issue.name, detail = issue.sign,
-                    onClick = { selectedIssue = if (selectedIssue == issue.name) "" else issue.name },
-                )
+                HealthIssueRow(issue) {
+                    selectedIssue = if (selectedIssue == issue.name) "" else issue.name
+                }
                 if (selectedIssue == issue.name) {
                     issue.photo?.let { photo ->
-                        AsyncImage(model = photo.url, contentDescription = issue.name,
-                            contentScale = ContentScale.Fit,
+                        PlantupiaBotanicalImage(photo, issue.photoCaption,
                             modifier = Modifier.fillMaxWidth().height(205.dp).clip(PlantupiaShapes.inset))
                         Text("${issue.photoCaption} · ${photo.attribution}", style = PlantupiaText.supporting)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,6 +169,36 @@ internal fun PlantupiaHealthRoute(
             TextButton(onClick = onAsk, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Plantupia assistant") }
         }
     }
+}
+
+@Composable
+private fun HealthIssueRow(issue: PlantHealthReference, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        color = PlantupiaColors.cream,
+    ) {
+        Row(
+            Modifier.padding(vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(64.dp).clip(PlantupiaShapes.inset),
+                contentAlignment = Alignment.Center,
+            ) {
+                NovaIcon(NovaIconAsset.Info, null, Modifier.size(24.dp), tint = PlantupiaColors.forest)
+                issue.photo?.let { photo ->
+                    PlantupiaBotanicalImage(photo, null, Modifier.matchParentSize(), thumbnail = true)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(issue.name, style = PlantupiaText.itemTitle)
+                Text(issue.sign, style = PlantupiaText.supporting)
+            }
+            Text("›", style = PlantupiaText.itemTitle)
+        }
+    }
+    HorizontalDivider(color = PlantupiaColors.border)
 }
 
 @Composable
