@@ -94,6 +94,8 @@ class GlobalBotanicalTests(TestCase):
         profile = self.client.get(item_path).data
         self.assertEqual(profile["photo"], original_photo)
         self.assertEqual(profile["taxonomy"]["license_url"], WCVP_LICENSE)
+        self.assertEqual(profile["taxonomy"]["rank_sources"]["genus"]["source"], "Royal Botanic Gardens, Kew")
+        self.assertEqual(profile["taxonomy"]["rank_sources"]["order"]["source"], "GBIF")
         self.assertEqual(profile["distribution"][0]["area_code"], "PAN")
         self.assertIn("Philodendron pertusum", profile["scientific_synonyms"])
         create_path = reverse("plantupia-plants")

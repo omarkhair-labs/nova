@@ -21,6 +21,7 @@ from .taxonomy import WCVP_DOI, normalize_name
 
 CURSOR_SALT = "plantupia-taxonomy-search"
 CACHE_HEADERS = {"Cache-Control": "private, no-store"}
+CLASSIFICATION_RANKS = ("kingdom", "phylum", "class", "order", "family", "genus")
 
 
 def taxonomy_summary(taxon, release, matched=None, higher=None):
@@ -39,11 +40,14 @@ def taxonomy_summary(taxon, release, matched=None, higher=None):
         "parent_identifier": str(taxon.parent_id) if taxon.parent_id else "",
         "authorship": taxon.authors,
     }
+    kew = {"source": classification["source"], "url": classification["url"], "license_url": release.license_url}
+    rank_sources = {rank: kew for rank in ("family", "genus") if classification[rank]}
     if matched and matched.state == "confirmed":
         classification["gbif_identifier"] = matched.external_id
         for rank, name in matched.evidence.get("classification", {}).items():
             if rank in {"kingdom", "phylum", "class", "order"}:
                 classification[rank] = name
+                rank_sources[rank] = {"source": "GBIF", "url": f"https://www.gbif.org/species/{matched.external_id}"}
         classification["higher_classification_source"] = "GBIF"
     if higher:
         classification.update(higher.ranks)
@@ -52,6 +56,9 @@ def taxonomy_summary(taxon, release, matched=None, higher=None):
         classification["higher_classification_license_url"] = higher.license_url
         classification["higher_classification_version"] = higher.source_version
         classification["wfo_identifier"] = higher.external_id
+        rank_sources.update({rank: {"source": higher.attribution, "url": higher.source_url,
+                                    "license_url": higher.license_url} for rank in higher.ranks})
+    classification["rank_sources"] = rank_sources
     return classification
 
 

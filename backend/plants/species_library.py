@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import BotanicalSpecies, CareGuideVersion
-from .botanical.api import public_photo, taxon_details
+from .botanical.api import CLASSIFICATION_RANKS, public_photo, taxon_details
 from .botanical.models import BotanicalFact, BotanicalMedia
 from .botanical.resolution import active_release, get_accepted, global_source_id
 
@@ -143,6 +143,12 @@ class BotanicalSpeciesLibraryDetailView(APIView):
                 old_taxonomy = item.taxonomy_reference
                 if old_taxonomy.get("source", "").startswith("GBIF") and old_taxonomy.get("identifier"):
                     result["taxonomy"].setdefault("gbif_identifier", old_taxonomy["identifier"])
+                if old_taxonomy.get("source") and old_taxonomy.get("url"):
+                    for rank in CLASSIFICATION_RANKS:
+                        if rank not in taxonomy and old_taxonomy.get(rank):
+                            result["taxonomy"]["rank_sources"][rank] = {
+                                "source": old_taxonomy["source"], "url": old_taxonomy["url"],
+                            }
                 result["common_name"] = result["common_name"] or common_name
                 result["aliases"] = aliases
         from .guide_serialization import serialize_published_guide

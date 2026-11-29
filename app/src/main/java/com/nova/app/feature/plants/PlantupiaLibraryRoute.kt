@@ -347,15 +347,20 @@ internal fun PlantupiaSpeciesRoute(
                 }
                 detail.taxonomy?.takeIf { it.length() > 0 }?.let { taxonomy ->
                     Text("Classification", style = PlantupiaText.editorialHeading)
-                    for (rank in listOf("kingdom", "phylum", "class", "order", "family", "genus")) {
+                    val ranks = listOf("kingdom", "phylum", "class", "order", "family", "genus")
+                    for (rank in ranks) {
                         taxonomy.optString(rank).takeIf { it.isNotBlank() }?.let {
                             Text("${rank.replaceFirstChar(Char::uppercase)} · $it", style = PlantupiaText.body)
                         }
                     }
-                    BotanicalSourceLink("Taxonomy at ${taxonomy.optString("source", "source")}", taxonomy.optString("url"))
+                    val taxonUrl = taxonomy.optString("url")
+                    BotanicalSourceLink("Taxonomy at ${taxonomy.optString("source", "source")}", taxonUrl)
                     BotanicalSourceLink("Checklist and attribution", taxonomy.optString("dataset_url"))
-                    BotanicalSourceLink(taxonomy.optString("higher_classification_source").ifBlank { "Classification source" },
-                        taxonomy.optString("higher_classification_url"))
+                    val rankSources = taxonomy.optJSONObject("rank_sources")
+                    ranks.mapNotNull { rankSources?.optJSONObject(it) }
+                        .distinctBy { it.optString("url") }
+                        .filter { it.optString("url") != taxonUrl }
+                        .forEach { BotanicalSourceLink(it.optString("source"), it.optString("url")) }
                     val accepted = taxonomy.optString("accepted_name")
                     if (accepted.isNotBlank()) {
                         BotanicalSourceLink("Accepted name at Kew · $accepted", taxonomy.optString("accepted_name_url"))

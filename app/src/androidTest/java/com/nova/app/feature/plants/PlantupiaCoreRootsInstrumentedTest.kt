@@ -432,6 +432,7 @@ class PlantupiaCoreRootsInstrumentedTest {
             awaitNode(hasContentDescription(liveSpecies)).performScrollTo().assertIsDisplayed()
             capture("27b-imported-species")
             scrollToText("Checklist and attribution")
+            if (search == "Philodendron pertusum") scrollToText("GBIF")
             capture("27c-reference-attribution")
             pressBack()
             clickText("Illustrated library")
