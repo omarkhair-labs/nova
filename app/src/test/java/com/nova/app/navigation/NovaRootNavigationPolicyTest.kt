@@ -24,10 +24,15 @@ class NovaRootNavigationPolicyTest {
     }
 
     @Test
-    fun approvedSocialRootsAreHomeOrbitCreateAndProfile() {
+    fun routesIncludeLibraryAndHealthAlongsideContextualDestinations() {
         assertEquals(
             listOf(
                 NovaRootTab.Home,
+                NovaRootTab.Plants,
+                NovaRootTab.Shop,
+                NovaRootTab.AI,
+                NovaRootTab.Health,
+                NovaRootTab.Library,
                 NovaRootTab.Orbit,
                 NovaRootTab.Create,
                 NovaRootTab.Profile,
