@@ -28,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -306,6 +307,11 @@ private fun PlantupiaAccountSelfServiceForms(
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text("Refresh access", color = ink) }
+                        TextButton(onClick = {
+                            accessNotice = false
+                            continueToPlant = true
+                            spaceOpen = true
+                        }) { Text("Create my own space", color = ink) }
                     }
                 }
             }
@@ -390,50 +396,57 @@ private fun PlantupiaAccountSelfServiceForms(
                     )
                     OutlinedTextField(
                         value = spaceDescription, onValueChange = { spaceDescription = it.take(1000) },
-                        label = { Text("About this space (optional)") },
+                        label = { Text("Light or care notes (optional)") },
                         modifier = Modifier.fillMaxWidth(), enabled = !saving,
                     )
+                    val saveSpace: (Boolean) -> Unit = { addPlant ->
+                        val submittedName = spaceName
+                        val submittedDescription = spaceDescription
+                        val submittedLocation = spaceLocation
+                        val submittedEnvironment = spaceEnvironment
+                        saving = true
+                        error = null
+                        scope.launch {
+                            val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, submittedEnvironment)
+                            if (!repository.isCurrentSession()) return@launch
+                            when (result) {
+                                is ApiResult.Failure -> error = result.message
+                                is ApiResult.Success -> {
+                                    selectedSpaceId = result.value
+                                    justCreatedSpace = result.value to submittedName.trim()
+                                    spaceOpen = false
+                                    plantOpen = addPlant
+                                    spaceChapter = 0
+                                    if (addPlant) plantChapter = if (signatureTypeChosen(selectedSpeciesKey, unknownPlantType)) 1 else 0
+                                    returningToPlant = false
+                                    continueToPlant = false
+                                    spaceEnvironment = ""
+                                    spaceTemplate = ""
+                                    spaceName = ""
+                                    spaceLocation = ""
+                                    spaceDescription = ""
+                                    onSpaceCreated(result.value)
+                                    onCreated()
+                                }
+                            }
+                            saving = false
+                        }
+                    }
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         enabled = !saving && spaceName.isNotBlank(),
-                        onClick = {
-                            val submittedName = spaceName
-                            val submittedDescription = spaceDescription
-                            val submittedLocation = spaceLocation
-                            saving = true
-                            error = null
-                            scope.launch {
-                                val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, spaceEnvironment)
-                                if (!repository.isCurrentSession()) return@launch
-                                when (result) {
-                                    is ApiResult.Failure -> error = result.message
-                                    is ApiResult.Success -> {
-                                        selectedSpaceId = result.value
-                                        justCreatedSpace = result.value to submittedName.trim()
-                                        spaceOpen = false
-                                        plantOpen = continueToPlant
-                                        spaceChapter = 0
-                                        if (continueToPlant) plantChapter = if (signatureTypeChosen(selectedSpeciesKey, unknownPlantType)) 1 else 0
-                                        returningToPlant = false
-                                        continueToPlant = false
-                                        spaceEnvironment = ""
-                                        spaceTemplate = ""
-                                        spaceName = ""
-                                        spaceLocation = ""
-                                        spaceDescription = ""
-                                        onSpaceCreated(result.value)
-                                        onCreated()
-                                    }
-                                }
-                                saving = false
-                            }
-                        },
+                        onClick = { saveSpace(continueToPlant) },
                         colors = ButtonDefaults.buttonColors(containerColor = ink),
                     ) { Text(when {
                         saving -> "Saving…"
                         continueToPlant -> "Create space & continue"
                         else -> "Create space"
                     }) }
+                    if (!continueToPlant) TextButton(
+                        enabled = !saving && spaceName.isNotBlank(),
+                        onClick = { saveSpace(true) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Create space and add a plant", color = ink) }
                 }
                 error?.let { Text(it, color = Color(0xFF9A4A31), fontSize = 13.sp) }
             }
@@ -641,16 +654,19 @@ private fun PlantupiaAccountSelfServiceForms(
 
 
 @Composable
-private fun SpaceOption(
+internal fun SpaceOption(
     label: String,
     selected: Boolean,
     modifier: Modifier,
     artwork: Int? = null,
     icon: NovaIconAsset = NovaIconAsset.Home,
+    multiple: Boolean = false,
     choose: () -> Unit,
 ) {
+    val selection = if (multiple) modifier.toggleable(value = selected, role = Role.Checkbox) { choose() }
+                    else modifier.selectable(selected = selected, role = Role.RadioButton, onClick = choose)
     Surface(
-        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = choose),
+        modifier = selection,
         shape = PlantupiaShapes.inset,
         color = if (selected) PlantupiaColors.softSage else PlantupiaColors.cream,
         border = BorderStroke(1.dp, if (selected) ink else PlantupiaColors.border),

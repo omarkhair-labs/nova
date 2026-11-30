@@ -36,6 +36,7 @@ internal fun PlantupiaHealthRoute(
     onCreate: () -> Unit,
     onProfile: () -> Unit,
     onAsk: () -> Unit,
+    onBrowseLibrary: () -> Unit,
     onSpecies: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -110,10 +111,10 @@ internal fun PlantupiaHealthRoute(
                         TextButton(onClick = { retryAvailability++ }) { Text("Try again") }
                     }
                     identificationAvailable == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    identificationAvailable == false -> Text(
-                        "Photo identification is currently unavailable. You can still browse the botanical library and explore visible symptoms.",
-                        style = PlantupiaText.body,
-                    )
+                    identificationAvailable == false -> {
+                        Text("Photo identification is currently unavailable.", style = PlantupiaText.body)
+                        TextButton(onClick = onBrowseLibrary) { Text("Browse the botanical library") }
+                    }
                     else -> {
                         Text("Start with the whole plant, then photograph a leaf or flower. You choose when to submit both photos for comparison.", style = PlantupiaText.body)
                         val photo = whole

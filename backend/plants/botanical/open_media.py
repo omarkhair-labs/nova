@@ -103,7 +103,7 @@ def stage_file(db, kind, path, etag, partial, mapped):
     if kind == "observations" and rows_done:
         # A newer observation prefix can match photos previously scanned.
         with db:
-            db.execute("DELETE FROM checkpoint WHERE kind='photos'")
+            db.execute("UPDATE checkpoint SET rows=0, done=0 WHERE kind='photos'")
     rows = source_rows(path, kind, rows_done, partial)
     while batch := list(islice(rows, 32_000)):
         with db:

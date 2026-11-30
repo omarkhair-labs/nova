@@ -121,6 +121,7 @@ class GlobalBotanicalTests(TestCase):
         self.assertEqual(BotanicalRelease.objects.filter(prepared=True).count(), 2)
         legacy = self.client.get(reverse("plantupia-library-species")).data
         self.assertTrue(legacy["global_taxonomy_available"])
+        self.assertTrue(legacy["collection_covers"]["indoor"]["license_url"])
         self.assertEqual(self.client.get(reverse("plantupia-library-species"), {
             "cursor": legacy["next_cursor"],
         }).status_code, 200)
@@ -164,8 +165,20 @@ class GlobalBotanicalTests(TestCase):
             self.assertEqual(public["Cache-Control"], "public, max-age=86400")
             self.assertTrue(b"".join(public.streaming_content).startswith(b"RIFF"))
             self.assertEqual(self.client.get(route, HTTP_IF_NONE_MATCH=public["ETag"]).status_code, 304)
+            secondary = BotanicalMedia.objects.create(
+                source_id=taxon.source_id, provider="inaturalist", provider_id="10", sha256="a" * 64,
+                photographer="Second test photographer", original_url=candidate.url, source_url=candidate.source,
+                variants=asset.variants, license_url=CC0, state="qualified",
+            )
+            gallery_route = reverse("plantupia-botanical-media", args=[secondary.sha256, 360])
+            self.assertEqual(self.client.get(gallery_route).status_code, 404)
+            BotanicalMedia.objects.filter(pk=secondary.pk).update(state="approved")
+            gallery_photo = self.client.get(gallery_route)
+            self.assertEqual(gallery_photo.status_code, 200)
+            self.assertTrue(b"".join(gallery_photo.streaming_content).startswith(b"RIFF"))
         detail = self.client.get(reverse("plantupia-library-species-detail", args=["wcvp-1000"])).data
         self.assertEqual(detail["photo"]["license_url"], CC0)
+        self.assertEqual(detail["gallery"][0]["attribution"], "Second test photographer")
         self.assertEqual(detail["knowledge"][0]["state"], "sourced")
         self.assertIsNone(detail["guide"])
         self.assertEqual(BotanicalMedia.objects.filter(primary=True).count(), 1)

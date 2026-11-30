@@ -37,6 +37,8 @@ class Command(BaseCommand):
                     prepare(db, release, snapshot, options["manifest"])
                 batch = None
                 if action == "acquire":
+                    if db.execute("SELECT count(*) FROM checkpoint WHERE done").fetchone()[0] != 3:
+                        raise ValueError("Stage observations, photos and contributors before acquisition.")
                     with provider_job_lock():
                         batch = acquire(db, release, snapshot, options["limit"], options["per_species"])
                 result = report(db)
