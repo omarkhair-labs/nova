@@ -15,6 +15,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -112,9 +114,10 @@ fun PlantupiaClientSection(
     onClosePlant: () -> Unit = {},
     refreshVersion: Int = 0,
     returnToCalendar: Boolean = false,
+    onOpenSpecies: ((String) -> Unit)? = null,
 ) {
     key(accountId, section) {
-        PlantupiaAccountClientSection(accountId, onCommunityCreateClick, onOpenLinkedPost, onOpenPlant, section, onClosePlant, refreshVersion, returnToCalendar)
+        PlantupiaAccountClientSection(accountId, onCommunityCreateClick, onOpenLinkedPost, onOpenPlant, section, onClosePlant, refreshVersion, returnToCalendar, onOpenSpecies)
     }
 }
 
@@ -128,6 +131,7 @@ private fun PlantupiaAccountClientSection(
     onClosePlant: () -> Unit,
     refreshVersion: Int,
     returnToCalendar: Boolean,
+    onOpenSpecies: ((String) -> Unit)?,
 ) {
     val context = LocalContext.current
     val repository = remember(context) { PlantupiaRepository(context.applicationContext) }
@@ -146,8 +150,12 @@ private fun PlantupiaAccountClientSection(
     var sharedPlantLabel by remember { mutableStateOf("") }
     var sharedSpecies by remember { mutableStateOf("") }
     var sharedPlacement by remember { mutableStateOf("") }
+    var showTaskEditor by rememberSaveable { mutableStateOf(false) }
+    var taskError by remember { mutableStateOf<String?>(null) }
     var showCareEditor by rememberSaveable { mutableStateOf(false) }
     var creationAccessNotice by remember { mutableStateOf<String?>(null) }
+    var showMovePlant by remember(currentPlantId) { mutableStateOf(false) }
+    var moveError by remember(currentPlantId) { mutableStateOf<String?>(null) }
     var showPlantManagement by remember(currentPlantId) { mutableStateOf(false) }
     var showPlantSharing by remember(currentPlantId) { mutableStateOf(false) }
     var selectedHistoryDay by rememberSaveable(accountId) { mutableStateOf<String?>(null) }
@@ -164,6 +172,9 @@ private fun PlantupiaAccountClientSection(
         focusedSpaceId = id
     }
     var plantSearch by rememberSaveable { mutableStateOf("") }
+    var collectionView by rememberSaveable(accountId) { mutableStateOf("Plants") }
+    var showSpaceTools by rememberSaveable(focusedSpaceId) { mutableStateOf(false) }
+    var photoLimit by rememberSaveable(accountId) { mutableIntStateOf(8) }
     var collectionFilter by rememberSaveable(accountId, focusedSpaceId) { mutableStateOf("all") }
     var preferGallery by rememberSaveable(accountId) { mutableStateOf(true) }
     var collectionSearchOpen by rememberSaveable(accountId, focusedSpaceId) { mutableStateOf(false) }
@@ -312,10 +323,12 @@ private fun PlantupiaAccountClientSection(
         sharedSpecies = plant.species
         sharedPlacement = plant.placement
         showCareEditor = openDetailMode == PlantupiaCreateMode.OBSERVATION
+        showTaskEditor = openDetailMode == PlantupiaCreateMode.CARE_TASK
+        taskError = null
         selectedHistoryDay = destination?.recordedDay?.toString()
         showFullHistory = destination?.chapter == PlantupiaDetailChapter.HISTORY
         selectedDetailChapter = (destination?.chapter ?: plantupiaOpeningChapter(
-            observationIntent = openDetailMode == PlantupiaCreateMode.OBSERVATION,
+            observationIntent = openDetailMode == PlantupiaCreateMode.OBSERVATION || showTaskEditor,
         )).name
         PlantupiaCreateIntent.clear()
         currentPlantId = plant.id
@@ -454,6 +467,7 @@ private fun PlantupiaAccountClientSection(
         reminderPermissionGeneration = null
         carePhotoRequestGeneration = null
         openDetailMode = null
+        showTaskEditor = false
         photoToView = null
         events = emptyList()
         pendingState = PlantupiaPendingCheckInsState.Loading
@@ -474,7 +488,7 @@ private fun PlantupiaAccountClientSection(
         else closePlant()
     }
 
-    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false; pendingPlantAfterDiscard = null; pendingTicketAfterDiscard = null },
+    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false; pendingPlantAfterDiscard = null; pendingTicketAfterDiscard = null; PlantupiaCreateIntent.clear() },
         title = { Text(if (pendingPlantAfterDiscard == null) "Leave this draft?" else "Open another plant?") },
         text = { Text("Your unsaved care text or photo will be discarded. Saved records and pending retries stay intact.") },
         confirmButton = { TextButton(onClick = {
@@ -486,7 +500,7 @@ private fun PlantupiaAccountClientSection(
                 if (ticket != null && lifetime.isCurrent() && currentPlantId == next.plantId) { supportTicketId = ticket; showTeam = true }
             }
         }) { Text("Discard draft") } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false; pendingPlantAfterDiscard = null; pendingTicketAfterDiscard = null }) { Text("Keep editing") } })
+        dismissButton = { TextButton(onClick = { confirmDiscard = false; pendingPlantAfterDiscard = null; pendingTicketAfterDiscard = null; PlantupiaCreateIntent.clear() }) { Text("Keep editing") } })
 
     BackHandler(enabled = selectedPlant != null) {
         if (!returnToCalendar && openDetailMode != PlantupiaCreateMode.QUESTION &&
@@ -549,8 +563,18 @@ private fun PlantupiaAccountClientSection(
             }
         }
     }
-    LaunchedEffect(PlantupiaCreateIntent.pending, plants, loading) {
-        if (section == PlantupiaPrimarySection.PLANTS && !loading && error == null && PlantupiaCreateIntent.pending.needsPlantSelection()) {
+    LaunchedEffect(PlantupiaCreateIntent.pending, currentPlantId, selectedPlant?.id, saving) {
+        if (section != PlantupiaPrimarySection.PLANTS || currentPlantId == null || saving) return@LaunchedEffect
+        when (PlantupiaCreateIntent.pending) {
+            PlantupiaCreateMode.ADD_PLANT, PlantupiaCreateMode.ADD_SPACE -> requestClosePlant()
+            PlantupiaCreateMode.OBSERVATION, PlantupiaCreateMode.CARE_TASK -> selectedPlant?.let { plant ->
+                scope.launch { openPlant(plant) }
+            }
+            else -> Unit
+        }
+    }
+    LaunchedEffect(PlantupiaCreateIntent.pending, plants, loading, currentPlantId) {
+        if (section == PlantupiaPrimarySection.PLANTS && currentPlantId == null && !loading && error == null && PlantupiaCreateIntent.pending.needsPlantSelection()) {
             val available = actionablePlantChoices(plants)
             if (available.size == 1) scope.launch { openPlant(available.first()) }
         }
@@ -588,52 +612,7 @@ private fun PlantupiaAccountClientSection(
         val firstArrival = !loading && error == null && spaces.isEmpty() && plants.isEmpty()
         if (selectedPlant == null) {
             if (section == PlantupiaPrimarySection.PLANTS) {
-                // The schedule belongs to the My Plants heading, not a floating fourth
-                // global-header action. A narrow/large-font device gets a labeled row.
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val horizontal = maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.15f
-                    if (horizontal) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text("My plants", modifier = Modifier.weight(1f), style = PlantupiaText.pageHeading)
-                            com.nova.app.ui.components.NovaIconButton(
-                                asset = com.nova.app.ui.icons.NovaIconAsset.CareCalendar,
-                                contentDescription = "Open care schedule",
-                                onClick = { PlantupiaCareCalendarOpenSignal.open(accountId) },
-                                size = 48.dp,
-                                contentColor = PlantupiaColors.forest,
-                            )
-                            if (!loading && error == null) TextButton(onClick = {
-                                PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_PLANT)
-                            }) { Text("+ Add plant", color = deepGreen) }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("My plants", style = PlantupiaText.pageHeading)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                com.nova.app.ui.components.NovaIconButton(
-                                    asset = com.nova.app.ui.icons.NovaIconAsset.CareCalendar,
-                                    contentDescription = "Open care schedule",
-                                    onClick = { PlantupiaCareCalendarOpenSignal.open(accountId) },
-                                    size = 48.dp,
-                                    contentColor = PlantupiaColors.forest,
-                                )
-                                Text("Schedule", style = PlantupiaText.body, modifier = Modifier.weight(1f))
-                            }
-                            if (!loading && error == null) TextButton(
-                                onClick = { PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_PLANT) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text("+ Add plant", color = deepGreen) }
-                        }
-                    }
-                }
+                Text("My plants", style = PlantupiaText.pageHeading, modifier = Modifier.semantics { heading() })
             } else {
                 // Never call unavailable/loading data an empty collection.
                 if (!loading && error == null) {
@@ -654,8 +633,8 @@ private fun PlantupiaAccountClientSection(
             if (firstArrival) {
                 PlantupiaFirstSpaceArrival(
                     onConnectDelivery = { PlantupiaHandoverNavigation.open() },
-                    onStartOwnSpace = {
-                        PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_SPACE)
+                    onAddPlant = {
+                        PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_PLANT)
                         NovaRootNavigationSignal.request(NovaRootTab.Plants)
                     },
                 )
@@ -678,9 +657,11 @@ private fun PlantupiaAccountClientSection(
             if (PlantupiaCreateIntent.pending.needsPlantSelection()) {
                 PlantupiaPanel {
                     Text(
-                        if (PlantupiaCreateIntent.pending == PlantupiaCreateMode.QUESTION)
-                            "Choose a plant to ask the community about"
-                        else "Choose a plant to record a moment",
+                        when (PlantupiaCreateIntent.pending) {
+                            PlantupiaCreateMode.QUESTION -> "Choose a plant to ask the community about"
+                            PlantupiaCreateMode.CARE_TASK -> "Choose a plant for this task"
+                            else -> "Choose a plant to record care"
+                        },
                         color = deepGreen, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
                     )
                     Text(
@@ -729,47 +710,24 @@ private fun PlantupiaAccountClientSection(
                     onScheduleDay = { day -> PlantupiaCareCalendarOpenSignal.open(accountId, fromToday = true, day = day) },
                     onOpenPlant = { plant -> PlantupiaPlantOpenSignal.open(accountId, plant.id, PlantupiaDetailChapter.CARE) },
                 )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val actionButtons: @Composable (Modifier) -> Unit = { actionModifier ->
-                        if (plants.any { it.active && it.canRecord }) {
-                            Button(
-                                onClick = {
-                                    PlantupiaCreateIntent.request(PlantupiaCreateMode.OBSERVATION)
-                                    NovaRootNavigationSignal.request(NovaRootTab.Plants)
-                                },
-                                modifier = actionModifier.heightIn(min = 48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = deepGreen),
-                            ) {
-                                Text("Record care", color = white)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                PlantupiaCreateIntent.request(PlantupiaCreateMode.ADD_PLANT)
-                                NovaRootNavigationSignal.request(NovaRootTab.Plants)
-                            },
-                            modifier = actionModifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("+ Add plant", color = deepGreen)
-                        }
-                    }
-                    if (maxWidth / LocalDensity.current.fontScale < 280.dp) {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            actionButtons(Modifier.fillMaxWidth())
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            actionButtons(Modifier.weight(1f))
-                        }
-                    }
-                }
-                // The empty schedule does not mean an empty living collection.
-                // Keep immediate care and add actions above this optional portrait.
                 if (scheduledPlantCheckIns(plants).isEmpty()) {
                     todayCollectionFocus(plants)?.let { focusPlant ->
                         TodayCollectionPortrait(focusPlant) {
                             PlantupiaPlantOpenSignal.open(accountId, focusPlant.id, PlantupiaDetailChapter.OVERVIEW)
                         }
+                    }
+                }
+                val observations = plants.filter { it.active && it.lastEventKind in listOf("observation", "issue") }
+                    .sortedByDescending { it.lastEventAt }.take(3)
+                if (observations.isNotEmpty()) {
+                    Text("Recent observations", style = PlantupiaText.editorialHeading)
+                    observations.forEach { plant ->
+                        PlantupiaActionRow(
+                            icon = com.nova.app.ui.icons.NovaIconAsset.Plants,
+                            title = plant.name,
+                            detail = eventLabel(plant.lastEventKind),
+                            onClick = { PlantupiaPlantOpenSignal.open(accountId, plant.id, PlantupiaDetailChapter.HISTORY) },
+                        )
                     }
                 }
                 // Community is a contextual relationship, no longer a permanent bottom tab.
@@ -795,9 +753,23 @@ private fun PlantupiaAccountClientSection(
                 }
             }
             if (section == PlantupiaPrimarySection.PLANTS) {
+            if (!firstArrival && !loading && error == null) {
+                PlantupiaCollectionNavigation(collectionView) { view ->
+                    if (view == "Care") PlantupiaCareCalendarOpenSignal.open(accountId)
+                    else collectionView = view
+                }
+            }
+            if (collectionView == "Photos" && !loading && error == null) {
+                val withPhoto = plants.filter { it.active && it.coverPhoto.isNotBlank() }
+                if (withPhoto.isEmpty()) Text("Plant cover photos appear here after you add them.", style = PlantupiaText.body)
+                withPhoto.take(photoLimit).forEach { plant ->
+                    PlantupiaPlantInventoryCard(plant, "", { scope.launch { openPlant(plant) } }, portrait = true)
+                }
+                if (withPhoto.size > photoLimit) TextButton(onClick = { photoLimit += 8 }) { Text("Load more photos") }
+            }
             // Pass 07: show the authentic place before AI and creation controls.
             // An empty or failed API must never display stock customer imagery.
-            if (!loading && error == null && spaces.isNotEmpty()) {
+            if (!loading && error == null && spaces.isNotEmpty() && collectionView != "Photos") {
                 PlantupiaSpaceSwitcher(
                     spaces = spaces,
                     plants = plants,
@@ -807,6 +779,7 @@ private fun PlantupiaAccountClientSection(
                         plantSearch = ""
                     },
                 )
+                if (collectionView == "Spaces") {
                 val featured = resolveFocusedSpace(spaces, focusedSpaceId) ?: spaces.first()
                 val focusedPlants = plants.filter { it.spaceId == featured.id && it.active }
                 // Separate authentic plant media from the identity of its private place.
@@ -820,6 +793,9 @@ private fun PlantupiaAccountClientSection(
                         Text("YOUR PLACE",style = PlantupiaText.sectionLabel)
                         Text(featured.name, style = PlantupiaText.display.copy(fontSize = 30.sp,lineHeight = 36.sp),
                             modifier = Modifier.semantics { heading() })
+                        if (featured.environment.isNotBlank()) {
+                            Text(featured.environment.replaceFirstChar(Char::uppercase), style = PlantupiaText.supporting)
+                        }
                         if (featured.location.isNotBlank()) Text(featured.location, style = PlantupiaText.body)
                         Text(if (focusedPlants.size == 1) "1 active plant" else "${focusedPlants.size} active plants",
                             style = PlantupiaText.supporting)
@@ -839,7 +815,10 @@ private fun PlantupiaAccountClientSection(
                     repository = repository,
                     onSaved = { scope.launch { refresh() } },
                 )
+                TextButton(onClick = { collectionView = "Plants" }) { Text("See plants in this space") }
+                }
             }
+            if (collectionView == "Plants") {
             if (loading) {
                 Text("Loading your spaces…", color = muted, fontSize = 13.sp)
             } else {
@@ -1012,6 +991,7 @@ private fun PlantupiaAccountClientSection(
                 }
             }
             }
+            }
             // The real plant inventory should be the first thing an owner sees.
             // The existing creation editors stay mounted below the list, so
             // Create intents, drafts and their BringIntoViewRequester still work.
@@ -1028,6 +1008,7 @@ private fun PlantupiaAccountClientSection(
                     val generation = detailRequestGeneration
                     val current = { lifetime.isCurrent() && generation == detailRequestGeneration && currentPlantId == null }
                     focusedSpaceId = spaceId
+                    collectionView = "Plants"
                     plantSearch = ""
                     scope.launch {
                         refresh(current)
@@ -1038,9 +1019,15 @@ private fun PlantupiaAccountClientSection(
                     }
                 },
                 preferredSpaceId = focusedSpaceId,
+                accountId = accountId,
                 enabled = !loading && error == null,
                 creationRequest = PlantupiaCreateIntent.pending,
-                showEmptyStartCard = !firstArrival,
+                showEmptyStartCard = false,
+                showInlineActions = false,
+                onSpaceCreated = { spaceId ->
+                    focusedSpaceId = spaceId
+                    collectionView = "Spaces"
+                },
                 onRequestConsumed = { PlantupiaCreateIntent.clear() },
             )
             if (!firstArrival) OutlinedButton(
@@ -1194,6 +1181,10 @@ private fun PlantupiaAccountClientSection(
                 qa = BuildConfig.BUILD_TYPE == "qa",
             )
             if (openDetailMode != PlantupiaCreateMode.QUESTION) {
+                val speciesKey = selectedPlant.selectedSpeciesKey
+                if (speciesKey != null && onOpenSpecies != null && selectedPlant.identityState == "user_selected") {
+                    TextButton(onClick = { onOpenSpecies(speciesKey) }) { Text("View botanical profile") }
+                }
                 if (selectedPlant.active && selectedPlant.canRecord) {
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
@@ -1736,6 +1727,44 @@ private fun PlantupiaAccountClientSection(
                             Text(if (showNameEditor) "Cancel" else "Rename", color = deepGreen)
                         }
                     }
+                    val moveTargets = spaces.filter { it.id != selectedPlant.spaceId && it.canRelocatePlants }
+                    if (selectedPlant.active && moveTargets.isNotEmpty() &&
+                        spaces.any { it.id == selectedPlant.spaceId && it.canRelocatePlants }) {
+                        TextButton(onClick = { showMovePlant = true; moveError = null }, enabled = !saving) {
+                            Text("Move to another space")
+                        }
+                        if (showMovePlant) AlertDialog(
+                            onDismissRequest = { if (!saving) showMovePlant = false },
+                            title = { Text("Move ${selectedPlant.name}") },
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    moveTargets.forEach { target ->
+                                        TextButton(enabled = !saving, onClick = {
+                                            val generation = detailRequestGeneration
+                                            scope.launch {
+                                                runPlantupiaMutation(
+                                                    isAccountCurrent = lifetime::isCurrent,
+                                                    isDetailCurrent = { isCurrentRequest(selectedPlant.id, generation) },
+                                                    request = { repository.relocatePlant(selectedPlant.id, target.id) },
+                                                    onStarted = { saving = true; moveError = null },
+                                                    onSuccess = {
+                                                        focusedSpaceId = target.id
+                                                        showMovePlant = false
+                                                        reloadPlantRecords(selectedPlant.id)
+                                                    },
+                                                    onFailure = { moveError = it.message },
+                                                    onFinished = { saving = false },
+                                                )
+                                            }
+                                        }) { Text(target.name) }
+                                    }
+                                    moveError?.let { Text(it, color = PlantupiaColors.errorText) }
+                                }
+                            },
+                            confirmButton = {},
+                            dismissButton = { TextButton(onClick = { showMovePlant = false }, enabled = !saving) { Text("Cancel") } },
+                        )
+                    }
                     if (showNameEditor) {
                     OutlinedTextField(
                         value = plantName,
@@ -1986,19 +2015,26 @@ private fun PlantupiaAccountClientSection(
                 pendingFollowUps.forEach { check ->
                     PlantupiaPanel {
                         Text(
-                            "Check-in ${check.followUpOn} · ${eventLabel(check.kind)}",
+                            if (check.kind == "task") "Care task · ${check.followUpOn}"
+                            else "Check-in ${check.followUpOn} · ${eventLabel(check.kind)}",
                             color = deepGreen, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                         )
                         if (check.note.isNotBlank()) Text(check.note, color = muted, fontSize = 12.sp)
-                        Text("Observe the plant before saving an outcome. Check-in dates are not watering orders.", color = muted, fontSize = 11.sp)
+                        if (check.kind != "task") {
+                            Text("Observe your plant before recording a check-in outcome.", color = muted, fontSize = 11.sp)
+                        }
                         if (selectedPlant.canRecord) {
                             OutlinedButton(onClick = {
                                 followUpTarget = if (followUpTarget?.id == check.id) null else check
-                                followUpResult = ""
+                                followUpResult = if (check.kind == "task") "Completed: ${check.note}" else ""
                                 movingCheckIn = null
                                 movedCheckInDate = null
                             }, enabled = !saving) {
-                                Text(if (followUpTarget?.id == check.id) "Cancel" else "Record check-in outcome", color = deepGreen)
+                                Text(when {
+                                    followUpTarget?.id == check.id -> "Cancel"
+                                    check.kind == "task" -> "Complete task"
+                                    else -> "Record check-in outcome"
+                                }, color = deepGreen)
                             }
                             TextButton(
                                 enabled = !saving,
@@ -2009,7 +2045,11 @@ private fun PlantupiaAccountClientSection(
                                 },
                             ) {
                                 Text(
-                                    if (movingCheckIn?.id == check.id) "Cancel date change" else "Choose another check-in day",
+                                    when {
+                                        movingCheckIn?.id == check.id -> "Cancel date change"
+                                        check.kind == "task" -> "Snooze or reschedule"
+                                        else -> "Choose another check-in day"
+                                    },
                                     color = deepGreen,
                                 )
                             }
@@ -2159,13 +2199,15 @@ private fun PlantupiaAccountClientSection(
             }
             if (followUpTarget != null && selectedPlant.canRecord) {
                 PlantupiaPanel {
-                    Text("What changed when you checked the plant again?", color = deepGreen, fontSize = 15.sp)
+                    val completingTask = followUpTarget?.kind == "task"
+                    Text(if (completingTask) "Confirm completed task" else "What changed when you checked the plant again?",
+                        color = deepGreen, fontSize = 15.sp)
                     OutlinedTextField(
                         value = followUpResult,
                         onValueChange = { followUpResult = it.take(1500) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
-                        label = { Text("What you actually observed *") },
+                        label = { Text(if (completingTask) "Completion note" else "What you actually observed *") },
                         enabled = !saving,
                     )
                     Button(
@@ -2468,6 +2510,32 @@ private fun PlantupiaAccountClientSection(
             )
         }
     }
+    if (showTaskEditor && selectedPlant?.canRecord == true) {
+        val generation = detailRequestGeneration
+        key(selectedPlant.id, generation) {
+            PlantupiaCareTaskDialog(
+                plantName = selectedPlant.name, saving = saving, error = taskError,
+                onClose = { showTaskEditor = false; taskError = null },
+                onSave = { title, date ->
+                    scope.launch {
+                        runPlantupiaMutation(
+                            isAccountCurrent = lifetime::isCurrent,
+                            isDetailCurrent = { isCurrentRequest(selectedPlant.id, generation) },
+                            request = { repository.record(selectedPlant.id, "task", title, followUpOn = date.toString()) },
+                            onStarted = { saving = true; taskError = null },
+                            onSuccess = { eventId ->
+                                repository.confirmSubmission(selectedPlant.id, "event", eventId)
+                                showTaskEditor = false
+                                reloadPlantRecords(selectedPlant.id)
+                            },
+                            onFailure = { taskError = it.message },
+                            onFinished = { saving = false },
+                        )
+                    }
+                },
+            )
+        }
+    }
     if (showTeam && selectedPlant != null) {
         PlantupiaTeamSheet(selectedPlant, repository, onDismiss = { showTeam = false; supportTicketId = null }, initialTicketId = supportTicketId)
     }
@@ -2512,14 +2580,14 @@ private fun PlantupiaLifeRecordRow(
 }
 
 @Composable
-private fun PlantupiaFirstSpaceArrival(onConnectDelivery: () -> Unit, onStartOwnSpace: () -> Unit) {
+private fun PlantupiaFirstSpaceArrival(onConnectDelivery: () -> Unit, onAddPlant: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PlantupiaArrivalArtwork(light = true)
-        Text("Your first space", style = PlantupiaText.display)
-        Text("Start with a place you know, or connect the plants delivered to you. Your private collection grows from there.",
+        Text("Your first plant", style = PlantupiaText.display)
+        Text("Add a plant to begin its care history, or connect a Plantupia delivery.",
             style = PlantupiaText.body)
         PlantupiaActionRow(icon = com.nova.app.ui.icons.NovaIconAsset.Home,
-            title = "Start my first space", detail = "Private", onClick = onStartOwnSpace, accent = true)
+            title = "Add your first plant", detail = null, onClick = onAddPlant, accent = true)
         PlantupiaActionRow(icon = com.nova.app.ui.icons.NovaIconAsset.Plants,
             title = "Connect a delivery", detail = "Review before connecting", onClick = onConnectDelivery)
     }
@@ -2527,6 +2595,7 @@ private fun PlantupiaFirstSpaceArrival(onConnectDelivery: () -> Unit, onStartOwn
 
 private fun eventLabel(kind: String): String = when (kind) {
     "care" -> "Care recorded"
+    "task" -> "Care task scheduled"
     "issue" -> "Observation needs attention"
     "outcome" -> "Documented outcome"
     else -> "Observation recorded"

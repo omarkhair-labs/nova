@@ -11,13 +11,14 @@ from .commerce_orders_api import CommerceDeliveryPriceView, CommerceDirectOrderV
 from .assistant import PlantAssistantView
 from .care_calendar_api import PlantCareCalendarHistoryView
 from .commerce_api import QACommerceRequestsView, QACommerceRequestView, QACommerceCatalogView, QACommerceRequestActionView, QACommerceRFQsView, QACommerceRFQAcceptView
+from .botanical.api import BotanicalMediaView, BotanicalTaxonomyView
 from .species_library import BotanicalSpeciesLibraryView, BotanicalSpeciesLibraryDetailView
 from .demo_api import (DemoAccessView, InspectionPlansView, InspectionActionView, InspectionPhotoView, ServiceRequestsView,
                        ServiceRequestView, CatalogView, CatalogImageView, CartView, DemoOrdersView, DemoOrderView)
 from .views import HandoverClaimView, HandoverPreviewView
 from .views import PlantCareGuideView
 from .views import PlantEventSubmissionsView, PlantQuestionSubmissionsView
-from .views import SpaceDetailView, PlantDetailView, PlantCoverPhotoView, PlantEventsView, PlantFollowUpDateView, PlantNicknameView, PlantsView, SpacesView, PlantQuestionsView, PlantQuestionResolveView, PlantCircleView
+from .views import SpaceDetailView, PlantDetailView, PlantRelocationView, PlantCoverPhotoView, PlantEventsView, PlantFollowUpDateView, PlantNicknameView, PlantsView, SpacesView, PlantQuestionsView, PlantQuestionResolveView, PlantCircleView
 
 from .website_inbox import receive_website_enquiry
 
@@ -56,6 +57,8 @@ urlpatterns = [
     path("library/identify/", SpeciesRecognitionView.as_view(), name="plantupia-photo-identification"),
     path("plants/<uuid:plant_id>/events/<uuid:event_id>/evidence/identify/",
          SpeciesRecognitionView.as_view(), name="plantupia-visit-identification"),
+    path("library/media/<str:digest>/<int:width>.webp", BotanicalMediaView.as_view(), name="plantupia-botanical-media"),
+    path("library/taxonomy/", BotanicalTaxonomyView.as_view(), name="plantupia-library-taxonomy"),
     path("library/species/", BotanicalSpeciesLibraryView.as_view(), name="plantupia-library-species"),
     path("library/species/<slug:key>/", BotanicalSpeciesLibraryDetailView.as_view(), name="plantupia-library-species-detail"),
     path("demo/access/", DemoAccessView.as_view(), name="plantupia-demo-access"),
@@ -84,6 +87,7 @@ urlpatterns = [
     path("spaces/<uuid:space_id>/", SpaceDetailView.as_view(), name="plantupia-space-detail"),
     path("plants/", PlantsView.as_view(), name="plantupia-plants"),
     path("plants/<uuid:plant_id>/", PlantDetailView.as_view(), name="plantupia-plant-detail"),
+    path("plants/<uuid:plant_id>/relocate/", PlantRelocationView.as_view(), name="plantupia-plant-relocate"),
     path("plants/<uuid:plant_id>/cover/", PlantCoverPhotoView.as_view(), name="plantupia-plant-cover"),
     path("plants/<uuid:plant_id>/events/", PlantEventsView.as_view(), name="plantupia-events"),
     path("plants/<uuid:plant_id>/events/<uuid:event_id>/follow-up/", PlantFollowUpDateView.as_view(), name="plantupia-follow-up-date"),

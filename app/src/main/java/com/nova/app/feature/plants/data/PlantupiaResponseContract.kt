@@ -48,6 +48,28 @@ internal fun <T> parsePlantupiaList(body: JSONObject, parse: (JSONObject) -> T):
  * A row is keyed by (date, plant_id, kind), and deliberately has no "id".
  * Do not reuse plantupiaRows(), which requires an entity ID for every row.
  */
+internal data class PlantupiaCalendarPeriod(
+    val history: List<JSONObject>,
+    val planned: List<JSONObject>?,
+    val plannedTruncated: Boolean,
+)
+
+internal fun plantupiaCalendarPeriod(body: JSONObject): PlantupiaCalendarPeriod {
+    val planned = if (!body.has("planned")) null else body.getJSONArray("planned").let { array ->
+        require(array.length() <= 500)
+        List(array.length()) { index ->
+            val row = array.getJSONObject(index)
+            requiredPlantupiaId(row)
+            java.time.LocalDate.parse(requiredPlantupiaString(row, "date"))
+            requiredPlantupiaString(row, "plant_id")
+            requiredPlantupiaString(row, "plant_name")
+            requiredPlantupiaString(row, "kind")
+            row
+        }
+    }
+    return PlantupiaCalendarPeriod(plantupiaCalendarHistoryRows(body), planned, body.optBoolean("planned_truncated"))
+}
+
 internal fun plantupiaCalendarHistoryRows(body: JSONObject): List<JSONObject> {
     val rows = body.opt("results") as? JSONArray ?: throw IllegalArgumentException("Missing calendar results")
     return List(rows.length()) { index ->

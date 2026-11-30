@@ -3,6 +3,9 @@ package com.nova.app.feature.plants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
@@ -60,8 +63,12 @@ internal fun PlantupiaSpeciesPicker(
         busy = true
         unavailable = null
         if (query.isNotBlank()) delay(300)
-        when (val result = repository.librarySpecies(query)) {
-            is ApiResult.Success -> if (repository.isCurrentSession()) species = result.value
+        val catalog = repository.speciesPage(query, "")
+        val result = if (query.trim().length >= 3 && catalog is ApiResult.Success &&
+            catalog.value.globalTaxonomyAvailable && catalog.value.species.isEmpty()
+        ) repository.speciesPage(query, "", global = true) else catalog
+        when (result) {
+            is ApiResult.Success -> if (repository.isCurrentSession()) species = result.value.species
             is ApiResult.Failure -> if (repository.isCurrentSession()) {
                 species = emptyList()
                 unavailable = result.message
@@ -112,8 +119,8 @@ internal fun PlantupiaSpeciesPicker(
                 }
             } else if (!busy && species.isEmpty()) {
                 Text(
-                    if (query.isBlank()) "No reviewed plant types are published yet."
-                    else "No matching reviewed plant type found.",
+                    if (query.isBlank()) "No plant types are available yet."
+                    else "No plants match this name.",
                     color = quiet, fontSize = 12.sp,
                 )
             }
@@ -132,10 +139,17 @@ internal fun PlantupiaSpeciesPicker(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                item.photo?.let { photo ->
+                                    Box(Modifier.size(52.dp).clip(PlantupiaShapes.inset)) {
+                                        PlantupiaBotanicalImage(photo, null, Modifier.matchParentSize(), thumbnail = true)
+                                    }
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.scientificName, style = PlantupiaText.editorialHeading)
-                                    val alias = item.aliases.firstOrNull()
-                                    if (!alias.isNullOrBlank()) Text(alias, style = PlantupiaText.supporting)
+                                    val name = item.commonName.ifBlank { item.aliases.firstOrNull().orEmpty() }
+                                    Text(name.ifBlank { item.scientificName }, style = PlantupiaText.itemTitle)
+                                    if (name.isNotBlank() && name != item.scientificName) {
+                                        Text(item.scientificName, style = PlantupiaText.supporting)
+                                    }
                                     if (item.reviewedGuideAvailable) Text("Reviewed general guide",
                                         style = PlantupiaText.supporting)
                                 }
@@ -148,7 +162,7 @@ internal fun PlantupiaSpeciesPicker(
                     color = quiet, fontSize = 12.sp)
             }
             TextButton(enabled = enabled, onClick = onUnknown) {
-                Text("I don't know the type — add my plant anyway", color = forest)
+                Text("Add without a species", color = forest)
             }
         }
     }

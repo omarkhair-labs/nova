@@ -12,6 +12,10 @@ from django.core.exceptions import ValidationError
 
 
 class Space(models.Model):
+    class Environment(models.TextChoices):
+        INDOOR = "indoor", "Indoor"
+        OUTDOOR = "outdoor", "Outdoor"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_plantupia_spaces"
@@ -19,6 +23,7 @@ class Space(models.Model):
     name = models.CharField(max_length=140)
     description = models.TextField(blank=True)
     location_note = models.CharField(max_length=200, blank=True)
+    environment = models.CharField(max_length=7, choices=Environment.choices, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -46,6 +51,14 @@ class BotanicalSpecies(models.Model):
     """Curated identity; a user-entered species_label is never verification."""
     key = models.SlugField(max_length=100, unique=True)
     scientific_name = models.CharField(max_length=180)
+    common_name = models.CharField(max_length=180, blank=True)
+    categories = models.JSONField(default=list, blank=True)
+    taxonomy_reference = models.JSONField(default=dict, blank=True)
+    reference_photo = models.JSONField(default=dict, blank=True)
+    wcvp_id = models.PositiveBigIntegerField(null=True, blank=True, unique=True, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=["scientific_name", "key"], name="botanic_library_sort")]
 
     def __str__(self):
         return self.scientific_name
@@ -402,6 +415,7 @@ class PlantEvent(models.Model):
     class Kind(models.TextChoices):
         OBSERVATION = "observation", "Observation"
         CARE = "care", "Care"
+        TASK = "task", "Care task"
         ISSUE = "issue", "Issue"
         OUTCOME = "outcome", "Outcome"
 
@@ -566,3 +580,9 @@ from .demo_models import (CareInspectionPlan, CarePlanEnrollment, CarePlanDecisi
                          CatalogProduct, CatalogProductPhoto, DemoCartLine, DemoOrder, DemoOrderLine)  # noqa: E402,F401
 
 from .website_inbox_models import WebsiteEnquiry  # noqa: E402,F401
+
+# Keep the large, independently versioned botanical reference models in their own module.
+from .botanical.models import (  # noqa: E402,F401
+    BotanicalDistribution, BotanicalFact, BotanicalFamilyClassification, BotanicalIdentityMatch, BotanicalMedia,
+    BotanicalProviderThrottle, BotanicalRelease, BotanicalTaxon,
+)

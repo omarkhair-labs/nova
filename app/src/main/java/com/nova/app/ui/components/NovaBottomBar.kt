@@ -42,9 +42,9 @@ import com.nova.app.ui.theme.NovaSurface
 import com.nova.app.ui.theme.NovaType
 
 
-/** Plantupia primary navigation: Today / Plants / Create / Shop / Ask.
+/** Plantupia primary navigation: Today / Plants / Create / Library / Health.
  * Me remains available through the top-right avatar on primary routes.
- * Create stays an intentional hub, not a second, ambiguous feed destination.
+ * Create opens the app-wide action sheet.
  */
 @Composable
 fun NovaBottomBar(
@@ -96,20 +96,20 @@ fun NovaBottomBar(
             )
             NovaTabItem(
                 modifier = Modifier.weight(1f),
-                label = "Shop",
-                icon = NovaIconAsset.Shop,
-                selected = selected == NovaTab.Shop,
+                label = "Library",
+                icon = NovaIconAsset.Search,
+                selected = selected == NovaTab.Library,
                 inactiveContentColor = inactiveContentColor,
-                onClick = { NovaRootNavigationSignal.request(NovaRootTab.Shop) },
+                onClick = { NovaRootNavigationSignal.request(NovaRootTab.Library) },
             )
             NovaTabItem(
                 modifier = Modifier.weight(1f),
-                label = "Ask",
-                displayLabel = "Ask",
+                label = "Health",
+                displayLabel = "Health",
                 icon = NovaIconAsset.AI,
-                selected = selected == NovaTab.AI,
+                selected = selected == NovaTab.Health,
                 inactiveContentColor = inactiveContentColor,
-                onClick = { NovaRootNavigationSignal.request(NovaRootTab.AI) },
+                onClick = { NovaRootNavigationSignal.request(NovaRootTab.Health) },
             )
         }
         }
@@ -196,6 +196,8 @@ enum class NovaTab {
     Shop,
     Orbit,
     AI,
+    Library,
+    Health,
     Create,
     Inbox,
     Profile,

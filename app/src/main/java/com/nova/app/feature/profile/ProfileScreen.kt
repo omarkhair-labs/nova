@@ -1,5 +1,7 @@
 package com.nova.app.feature.profile
 
+import com.nova.app.navigation.NovaRootNavigationSignal
+import com.nova.app.navigation.NovaRootTab
 import com.nova.app.feature.plants.PlantupiaActionRow
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -210,6 +212,13 @@ fun ProfileScreen(
                 icon = NovaIconAsset.CareCalendar,
                 title = "Plans and service",
                 onClick = { showCarePlans = true },
+            )
+            Spacer(modifier = Modifier.height(NovaSpacing.sm))
+            PlantupiaProfileActionCard(
+                icon = NovaIconAsset.Shop,
+                title = "Shop",
+                enabled = userId > 0L,
+                onClick = { NovaRootNavigationSignal.request(NovaRootTab.Shop) },
             )
             Spacer(modifier = Modifier.height(NovaSpacing.sm))
             PlantupiaProfileActionCard(

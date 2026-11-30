@@ -27,6 +27,8 @@ data class PlantupiaSpace(
     val canAddPlantPermissionReported: Boolean = true,
     val livingSystemsEnabled: Boolean = false,
     val photoIdentificationEnabled: Boolean = false,
+    val environment: String = "",
+    val canRelocatePlants: Boolean = false,
 )
 
 /** A curated reference type; not evidence verifying a customer's physical plant. */
@@ -35,6 +37,8 @@ data class PlantupiaLibrarySpecies(
     val scientificName: String,
     val aliases: List<String>,
     val reviewedGuideAvailable: Boolean,
+    val commonName: String = "",
+    val photo: PlantupiaBotanicalPhoto? = null,
 )
 
 data class PlantupiaPlant(
@@ -51,6 +55,7 @@ data class PlantupiaPlant(
     val lastEventAt: String,
     val nextFollowUpOn: String = "",
     val identityState: String = "unknown",
+    val selectedSpeciesKey: String? = null,
 )
 
 /** An actual server-generated answer. No scripted/mock reply is used in the UI. */
@@ -202,7 +207,7 @@ class PlantupiaRepository(
     }
 
     /** A new user's first space is owned by that user, not a company admin. */
-    suspend fun createSpace(name: String, description: String, location: String): ApiResult<String> =
+    suspend fun createSpace(name: String, description: String, location: String, environment: String = ""): ApiResult<String> =
         authorized { token ->
             when (val response = api.requestJson(
                 path = "plantupia/spaces/",
@@ -210,7 +215,8 @@ class PlantupiaRepository(
                 body = JSONObject()
                     .put("name", name.trim())
                     .put("description", description.trim())
-                    .put("location_note", location.trim()),
+                    .put("location_note", location.trim())
+                    .apply { if (environment.isNotBlank()) put("environment", environment) },
                 bearerToken = token,
             )) {
                 is ApiResult.Failure -> response
@@ -224,6 +230,7 @@ class PlantupiaRepository(
         name: String,
         description: String,
         location: String,
+        environment: String? = null,
     ): ApiResult<Unit> = authorized { token ->
         when (val response = api.requestJson(
             path = "plantupia/spaces/$spaceId/",
@@ -231,7 +238,8 @@ class PlantupiaRepository(
             body = JSONObject()
                 .put("name", name.trim())
                 .put("description", description.trim())
-                .put("location_note", location.trim()),
+                .put("location_note", location.trim())
+                .apply { if (environment != null) put("environment", environment) },
             bearerToken = token,
         )) {
             is ApiResult.Success -> parsePlantupiaResponse(response.value) { requiredPlantupiaId(it, spaceId); Unit }
@@ -303,6 +311,22 @@ class PlantupiaRepository(
             is ApiResult.Success -> parsePlantupiaResponse(response.value) { requiredPlantupiaId(it, plantId); Unit }
         }
     }
+
+    internal suspend fun relocatePlant(plantId: String, spaceId: String): ApiResult<Unit> =
+        authorized { token ->
+            when (val response = api.requestJson(
+                path = "plantupia/plants/$plantId/relocate/",
+                method = "POST",
+                body = JSONObject().put("space", spaceId),
+                bearerToken = token,
+            )) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaResponse(response.value) {
+                    requiredPlantupiaId(it, plantId)
+                    require(requiredPlantupiaString(it, "space") == spaceId)
+                }
+            }
+        }
 
     /** Upload a real private photo for an already connected or delivered plant.
 
@@ -391,6 +415,34 @@ class PlantupiaRepository(
             }
         }
 
+    internal suspend fun speciesPage(
+        query: String,
+        category: String,
+        offset: Int = 0,
+        cursor: String? = null,
+        global: Boolean = false,
+    ): ApiResult<PlantupiaSpeciesPage> =
+        authorized { token ->
+            val term = java.net.URLEncoder.encode(query.trim().take(80), "UTF-8")
+            val filter = java.net.URLEncoder.encode(category, "UTF-8")
+            val pagination = if (cursor == null) "offset=$offset" else "cursor=" + java.net.URLEncoder.encode(cursor, "UTF-8")
+            val path = if (global) "plantupia/library/taxonomy/?q=$term&$pagination"
+                else "plantupia/library/species/?q=$term&category=$filter&$pagination"
+            when (val response = api.requestJson(path = path, bearerToken = token)) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaSpeciesPage(response.value, offset)
+            }
+        }
+
+    internal suspend fun speciesProfile(key: String): ApiResult<PlantupiaSpeciesProfile> =
+        authorized { token ->
+            require(key.matches(Regex("[a-zA-Z0-9_-]{1,100}")))
+            when (val response = api.requestJson(path = "plantupia/library/species/$key/", bearerToken = token)) {
+                is ApiResult.Failure -> response
+                is ApiResult.Success -> parsePlantupiaSpeciesProfile(response.value, key)
+            }
+        }
+
     suspend fun spaces(): ApiResult<List<PlantupiaSpace>> =
         authorized { token ->
             parseList("plantupia/spaces/", token) { raw ->
@@ -403,6 +455,8 @@ class PlantupiaRepository(
                     canAddPlantPermissionReported = raw.has("can_add_plant"),
                     livingSystemsEnabled = raw.optBoolean("living_systems_enabled"),
                     photoIdentificationEnabled = raw.optBoolean("photo_identification_enabled"),
+                    environment = raw.optString("environment"),
+                    canRelocatePlants = raw.optBoolean("can_relocate_plants"),
                 )
             }
         }
@@ -423,6 +477,9 @@ class PlantupiaRepository(
                     lastEventKind = raw.optString("last_event_kind").takeUnless { it == "null" }.orEmpty(),
                     lastEventAt = raw.optString("last_event_at").takeUnless { it == "null" }.orEmpty(),
                     nextFollowUpOn = raw.optString("next_follow_up_on").takeUnless { it == "null" }.orEmpty(),
+                    selectedSpeciesKey = raw.optString("selected_species_key").takeIf {
+                        !raw.isNull("selected_species_key") && it.matches(Regex("[a-zA-Z0-9_-]{1,100}"))
+                    },
                     identityState = raw.optString("identity_state").takeIf {
                         it in setOf("unknown", "user_selected", "staff_verified")
                     } ?: "unknown",
@@ -484,8 +541,8 @@ class PlantupiaRepository(
     private fun calendarZoneQuery(): String =
         "&calendar_zone=" + java.net.URLEncoder.encode(java.time.ZoneId.systemDefault().id, "UTF-8")
 
-    /** One bounded, read-only projection of actual Living History events in the visible grid. */
-    suspend fun calendarHistory(from: String, through: String): ApiResult<List<JSONObject>> =
+    /** One bounded, read-only projection of private history and pending care in the visible grid. */
+    internal suspend fun calendarPeriod(from: String, through: String): ApiResult<PlantupiaCalendarPeriod> =
         authorized { token ->
             when (val response = api.requestJson(
                 path = "plantupia/care-calendar/history/?from=$from&to=$through" + calendarZoneQuery(),
@@ -493,7 +550,7 @@ class PlantupiaRepository(
             )) {
                 is ApiResult.Failure -> response
                 is ApiResult.Success -> parsePlantupiaResponse(response.value) { body ->
-                    plantupiaCalendarHistoryRows(body)
+                    plantupiaCalendarPeriod(body)
                 }
             }
         }

@@ -10,6 +10,9 @@ sealed interface NovaRoute : java.io.Serializable {
     data object Plants : NovaRoute
     data object Shop : NovaRoute
     data object AI : NovaRoute
+    data object Health : NovaRoute
+    data object Library : NovaRoute
+    data class Species(val key: String) : NovaRoute
     data object Activity : NovaRoute
     data object Orbit : NovaRoute
     data object CircleFeed : NovaRoute

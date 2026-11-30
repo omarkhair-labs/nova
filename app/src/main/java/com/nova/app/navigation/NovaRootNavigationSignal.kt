@@ -11,6 +11,8 @@ enum class NovaRootTab {
     Plants,
     Shop,
     AI,
+    Health,
+    Library,
     Orbit,
     Create,
     Profile,

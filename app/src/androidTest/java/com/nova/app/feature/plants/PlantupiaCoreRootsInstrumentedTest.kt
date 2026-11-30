@@ -83,16 +83,17 @@ class PlantupiaCoreRootsInstrumentedTest {
         assertTrue("The unclaimed seed customer must have an empty inventory.",
             initialPlants is ApiResult.Success && initialPlants.value.isEmpty())
 
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("01-customer-today")
         tab("Plants")
         awaitText("My plants")
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("02-customer-plants")
 
-        tab("Create")
-        awaitText("Record care or observation")
+        clickText("Create")
+        awaitText("Create care task")
         capture("03-create")
+        clickText("Share with the Circle")
         scrollToText("Explore the Circle")
         capture("04-create-public")
         clickText("Explore the Circle")
@@ -132,7 +133,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         pressBack()
         awaitText("My Plantupia")
 
-        tab("Shop")
+        clickText("Shop")
         awaitText("Search products")
         scrollToText("No products are currently published for this account.").assertIsDisplayed()
         capture("11-shop-empty")
@@ -141,7 +142,9 @@ class PlantupiaCoreRootsInstrumentedTest {
         scrollToText("Nothing saved yet")
         capture("12-shop-cart")
 
-        tab("Ask")
+        tab("Health")
+        awaitText("Plant health")
+        clickText("Open Plantupia assistant")
         awaitText("Ask Plantupia")
         // This seed has no paid/preview entitlement or configured AI provider.
         // Capture its real unavailable/access surface, without sending a question.
@@ -154,7 +157,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         awaitNode(hasText("Done") and hasClickAction()).assertIsDisplayed().performClick()
         awaitText("Ask Plantupia")
         tab("Today")
-        awaitText("Your first space")
+        awaitText("Your first plant")
         capture("14-today-return")
 
         val finalPlants = runBlocking { repository.plants() }
@@ -194,11 +197,10 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("← Back to space")
         tab("Plants")
         awaitText("My plants")
-        awaitText(requireNotNull(ownSpace).name)
-        // The space switcher and hero repeat the actual name; the last match is
-        // the content-sized hero, whose long title must stay reachable at 2x text.
-        compose.onAllNodesWithText(ownSpace.name).onLast().performScrollTo().assertIsDisplayed()
+        clickText("Spaces")
+        scrollToText(requireNotNull(ownSpace).name).assertIsDisplayed()
         capture("16-owner-plants")
+        clickText("See plants in this space")
         openProfile()
         awaitText("My Plantupia")
         compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
@@ -363,6 +365,143 @@ class PlantupiaCoreRootsInstrumentedTest {
         else awaitNode(hasContentDescription("$dayLabel,", substring = true)).assertIsSelected()
         scrollToText("Observation recorded")
         capture("25-calendar-visit-return")
+    }
+
+    @Test fun consumerLibrarySpaceAndCareTaskUseRealRecords() {
+        val suffix = UUID.randomUUID().toString().take(8)
+        val result = runBlocking {
+            AuthRemoteDataSource(NovaApiClient(NovaMessagingRepository.PRODUCTION_API_URL)).register(
+                "consumer-$suffix@plantupia.example.test", "Local-fixture-$suffix!", "qa_consumer_$suffix", "Consumer QA",
+            )
+        }
+        assertTrue("A disposable user must register on loopback.", result is ApiResult.Success)
+        val session = (result as ApiResult.Success).value
+        val store = NovaSessionStore(context)
+        assertTrue(store.save(store.beginLogin(), session))
+        PlantupiaOnboardingStore(context, session.user.id).step = 0
+        val repository = PlantupiaRepository(context)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        awaitText("A place for what grows")
+        capture("26-consumer-onboarding")
+        clickText("Continue")
+        scenario!!.recreate()
+        awaitText("Where do you grow?")
+        clickText("Indoors")
+        clickText("Use approximate location")
+        dismissLocationPermission()
+        awaitText("Enter a city or area below, or continue without a location.")
+        fillScenario("City or area (optional)", "Beni Suef")
+        clickText("Continue")
+        clickText("Explore the botanical library")
+        awaitText("Botanical library")
+        scrollToText("Indoor plants").assertIsDisplayed()
+        capture("27-consumer-library")
+        val botanicalSearch = awaitNode(hasTestTag("botanical-search") and hasSetTextAction())
+        val arguments = InstrumentationRegistry.getArguments()
+        val liveSpecies = arguments.getString("botanicalLiveScientificName")?.replace('_', ' ')
+        if (!liveSpecies.isNullOrBlank()) {
+            val search = arguments.getString("botanicalLiveSearch")?.replace('_', ' ') ?: liveSpecies
+            clickText("All taxonomy")
+            botanicalSearch.performScrollTo().performTextReplacement(search)
+            closeSoftKeyboard()
+            val page = runBlocking { repository.speciesPage(search, "", global = true) } as ApiResult.Success
+            val match = page.value.species.first { it.scientificName == liveSpecies }
+            assertTrue("The imported species must have an attributed published photograph.", match.photo != null)
+            val importedRow = awaitNode(hasTestTag("botanical-species-${match.key}") and hasClickAction())
+            capture("27a-global-taxonomy")
+            importedRow.performClick()
+            awaitText("Add to my plants")
+            awaitNode(hasContentDescription(liveSpecies)).performScrollTo().assertIsDisplayed()
+            capture("27b-imported-species")
+            scrollToText("Checklist and attribution")
+            if (search == "Philodendron pertusum") scrollToText("GBIF")
+            capture("27c-reference-attribution")
+            pressBack()
+            clickText("Illustrated library")
+        }
+        botanicalSearch.performScrollTo().performTextReplacement("Monstera deliciosa")
+        closeSoftKeyboard()
+        val libraryMatch = runBlocking { repository.speciesPage("Monstera deliciosa", "", 0) } as? ApiResult.Success
+        assertTrue("The authenticated backend must find the starter Monstera profile.",
+            libraryMatch?.value?.species?.any { it.key == "monstera-deliciosa" } == true)
+        val speciesRow = hasTestTag("botanical-species-monstera-deliciosa") and hasClickAction()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(speciesRow).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+                runCatching { compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(speciesRow) }.isSuccess
+        }
+        awaitNode(speciesRow).assertIsDisplayed().performClick()
+        awaitText("Add to my plants")
+        awaitNode(hasContentDescription("Monstera deliciosa")).performScrollTo().assertIsDisplayed()
+        capture("28-consumer-species")
+        clickText("Add to my plants")
+        awaitText("Add space")
+        clickText("Indoor")
+        clickText("Custom")
+        fillScenario("Space name *", "QA Reading room")
+        capture("29-consumer-space")
+        clickText("Continue")
+        awaitText("Beni Suef")
+        clickText("Create space & continue")
+        awaitText("A name and a place")
+        fillScenario("Plant name *", "QA Monstera")
+        clickText("Continue")
+        capture("30-consumer-plant")
+        clickText("Add plant")
+        awaitText("Overview")
+        awaitText("QA Monstera")
+
+        clickText("Create")
+        clickText("Create care task")
+        clickText("Clean leaves")
+        capture("31-consumer-task")
+        clickText("Schedule task")
+        compose.waitUntil(30_000) {
+            val list = runBlocking { repository.plants() } as? ApiResult.Success
+            list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
+        }
+        tab("Health")
+        clickText("Roots")
+        clickText("Possible root rot")
+        scrollToText("University of Maryland Extension")
+        clickText("Leaves")
+        clickText("Spider mites")
+        awaitNode(hasContentDescription("Tetranychus urticae")).performScrollTo().assertIsDisplayed()
+        capture("32-consumer-health")
+        val plants = runBlocking { repository.plants() } as ApiResult.Success
+        assertTrue(plants.value.single().name == "QA Monstera")
+
+        clickText("Create")
+        clickText("Add plant")
+        awaitText("Identify from a photo")
+        clickText("Add without a species")
+        fillScenario("Plant name *", "QA retained draft")
+        clickText("Create a new space")
+        clickText("Outdoor")
+        clickText("Balcony")
+        capture("33-consumer-inline-new-space")
+        clickText("Continue")
+        clickText("Create space & continue")
+        awaitText("A name and a place")
+        awaitText("QA retained draft")
+        scrollToText("Balcony").assertIsDisplayed()
+        capture("34-consumer-draft-restored")
+        clickText("Cancel")
+    }
+
+    private fun dismissLocationPermission() {
+        fun findDeny(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (node.viewIdResourceName?.endsWith(":id/permission_deny_button") == true) return node
+            for (index in 0 until node.childCount) findDeny(node.getChild(index))?.let { return it }
+            return null
+        }
+        compose.waitUntil(15_000) {
+            val deny = findDeny(instrumentation.uiAutomation.rootInActiveWindow)
+            deny?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true ||
+                compose.onAllNodes(hasText("Enter a city or area below, or continue without a location."))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun fillScenario(label: String, value: String) {

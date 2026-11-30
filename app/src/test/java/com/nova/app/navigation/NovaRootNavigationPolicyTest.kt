@@ -24,13 +24,15 @@ class NovaRootNavigationPolicyTest {
     }
 
     @Test
-    fun primaryRootsPreserveContextualCircleAlongsideDedicatedAi() {
+    fun routesIncludeLibraryAndHealthAlongsideContextualDestinations() {
         assertEquals(
             listOf(
                 NovaRootTab.Home,
                 NovaRootTab.Plants,
                 NovaRootTab.Shop,
                 NovaRootTab.AI,
+                NovaRootTab.Health,
+                NovaRootTab.Library,
                 NovaRootTab.Orbit,
                 NovaRootTab.Create,
                 NovaRootTab.Profile,
