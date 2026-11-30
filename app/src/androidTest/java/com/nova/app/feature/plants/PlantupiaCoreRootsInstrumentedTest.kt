@@ -1,6 +1,11 @@
 package com.nova.app.feature.plants
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -39,6 +44,7 @@ class PlantupiaCoreRootsInstrumentedTest {
     private val context get() = instrumentation.targetContext
     private lateinit var fixture: JSONObject
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var videoPid: Int? = null
 
     @Before fun requireDisposableLocalFixture() {
         val origin = URI(NovaMessagingRepository.PRODUCTION_API_URL)
@@ -72,6 +78,7 @@ class PlantupiaCoreRootsInstrumentedTest {
     }
 
     @After fun closeOwnedSession() {
+        stopJourneyVideo()
         scenario?.close()
         scenario = null
         if (::fixture.isInitialized) NovaSessionStore(context).logout()
@@ -185,6 +192,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         assertTrue("The original synthetic space must be accessible to its owner.", ownSpace != null)
 
         awaitText("No check-ins due")
+        startJourneyVideo("03-collection-space-care")
         capture("15-owner-today")
         compose.onNodeWithText("Enter this place").assertDoesNotExist()
         compose.onNodeWithText("Living Atlas", substring = true).assertDoesNotExist()
@@ -383,11 +391,13 @@ class PlantupiaCoreRootsInstrumentedTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
 
         awaitText("A place for what grows")
+        startJourneyVideo("01-onboarding-library-and-add-plant")
         capture("26-consumer-onboarding")
         clickText("Continue")
         scenario!!.recreate()
         awaitText("Where do you grow?")
         clickText("Indoors")
+        capture("26a-consumer-preferences")
         clickText("Use approximate location")
         dismissLocationPermission()
         awaitText("Enter a city or area below, or continue without a location.")
@@ -450,6 +460,34 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Add plant")
         awaitText("Overview")
         awaitText("QA Monstera")
+        startJourneyVideo("02-private-photos-care-and-health")
+
+        val created = (runBlocking { repository.plants() } as ApiResult.Success).value.single()
+        val image = File.createTempFile("qa-private-event-", ".jpg", context.cacheDir)
+        try {
+            val bitmap = Bitmap.createBitmap(540, 540, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(226, 234, 218))
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(33, 75, 55); textSize = 34f }
+            canvas.drawOval(92f, 95f, 445f, 350f, paint)
+            canvas.drawText("QA PHOTO FIXTURE", 105f, 428f, paint)
+            image.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+            bitmap.recycle()
+            val result = runBlocking {
+                repository.recordWithPhoto(created.id, "observation", "QA private photo", Uri.fromFile(image))
+            }
+            assertTrue("The disposable backend must save the private photograph.", result is ApiResult.Success)
+        } finally {
+            image.delete()
+        }
+        clickText("← Back to space")
+        clickDescription("Open plant: QA Monstera")
+        clickText("History →")
+        clickText("Photos")
+        scrollToText("Private photo history")
+        awaitNode(hasContentDescription("QA Monstera · ", substring = true)
+            and hasClickAction()).performScrollTo().assertIsDisplayed()
+        capture("35-private-photo-history")
 
         clickText("Create")
         clickText("Create care task")
@@ -487,6 +525,27 @@ class PlantupiaCoreRootsInstrumentedTest {
         scrollToText("Balcony").assertIsDisplayed()
         capture("34-consumer-draft-restored")
         clickText("Cancel")
+        stopJourneyVideo()
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .bufferedReader().use { it.readText().trim() }
+
+    private fun startJourneyVideo(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("plantupiaRecord") != "true") return
+        require(name.matches(Regex("[0-9]{2}-[a-z-]+")))
+        stopJourneyVideo()
+        val folder = "/sdcard/Download/plantupia-core-roots"
+        shell("mkdir -p $folder")
+        val command = "screenrecord --size 544x1120 --bit-rate 2500000 --time-limit 180 $folder/$name.mp4"
+        videoPid = shell("sh -c '$command >/dev/null 2>&1 & echo \$!'").lineSequence().firstOrNull()?.toIntOrNull()
+    }
+
+    private fun stopJourneyVideo() {
+        val pid = videoPid ?: return
+        shell("kill -INT $pid")
+        videoPid = null
     }
 
     private fun dismissLocationPermission() {

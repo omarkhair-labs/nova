@@ -345,37 +345,28 @@ private fun PlantupiaAccountSelfServiceForms(
             ) {
                 if (spaceChapter == 0) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(
-                            Triple("indoor", "Indoor", R.drawable.plantupia_artlab_window_micro),
-                            Triple("outdoor", "Outdoor", R.drawable.plantupia_artlab_courtyard_micro),
-                        ).forEach { (value, label, artwork) ->
-                            SpaceOption(label, spaceEnvironment == value, Modifier.weight(1f), artwork = artwork) {
-                                if (spaceEnvironment != value) {
+                        PlantupiaEnvironment.entries.forEach { environment ->
+                            SpaceOption(environment.label, spaceEnvironment == environment.key,
+                                Modifier.weight(1f), artwork = environment.artwork) {
+                                if (spaceEnvironment != environment.key) {
                                     if (spaceName == spaceTemplate) spaceName = ""
-                                    spaceEnvironment = value
+                                    spaceEnvironment = environment.key
                                     spaceTemplate = ""
                                 }
                             }
                         }
                     }
-                    val templates = when (spaceEnvironment) {
-                        "indoor" -> listOf("Living room" to NovaIconAsset.Home, "Bedroom" to NovaIconAsset.Moon,
-                            "Kitchen" to NovaIconAsset.Today, "Bathroom" to NovaIconAsset.Room,
-                            "Office" to NovaIconAsset.Edit, "Hallway" to NovaIconAsset.Location)
-                        "outdoor" -> listOf("Balcony" to NovaIconAsset.Home, "Terrace" to NovaIconAsset.Location,
-                            "Garden" to NovaIconAsset.Plants, "Rooftop" to NovaIconAsset.Today,
-                            "Backyard" to NovaIconAsset.Room, "Vegetable bed" to NovaIconAsset.Plants,
-                            "Flower bed" to NovaIconAsset.Plants)
-                        else -> emptyList()
-                    }
-                    if (templates.isNotEmpty()) {
-                        (templates + ("Custom" to NovaIconAsset.Create)).chunked(2).forEach { group ->
+                    val templates = PlantupiaEnvironment.entries.firstOrNull { it.key == spaceEnvironment }?.templates
+                    if (templates != null) {
+                        Text("Choose a template", style = PlantupiaText.itemTitle)
+                        (templates + customPlaceTemplate).chunked(2).forEach { group ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                group.forEach { (label, icon) ->
-                                    SpaceOption(label, spaceTemplate == label, Modifier.weight(1f), icon = icon) {
-                                        if (spaceTemplate != label) {
-                                            spaceTemplate = label
-                                            spaceName = if (label == "Custom") "" else label
+                                group.forEach { template ->
+                                    SpaceOption(template.label, spaceTemplate == template.label,
+                                        Modifier.weight(1f), icon = template.icon) {
+                                        if (spaceTemplate != template.label) {
+                                            spaceTemplate = template.label
+                                            spaceName = if (template == customPlaceTemplate) "" else template.label
                                         }
                                     }
                                 }
@@ -395,7 +386,21 @@ private fun PlantupiaAccountSelfServiceForms(
                         colors = ButtonDefaults.buttonColors(containerColor = ink),
                     ) { Text("Continue") }
                 } else {
-                    Text(spaceName, style = PlantupiaText.itemTitle)
+                    val environment = PlantupiaEnvironment.entries.firstOrNull { it.key == spaceEnvironment }
+                    Surface(shape = PlantupiaShapes.card, color = PlantupiaColors.softSage,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            environment?.let {
+                                Image(painterResource(it.artwork), null, Modifier.size(58.dp, 42.dp)
+                                    .clip(PlantupiaShapes.badge), contentScale = ContentScale.Crop)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(spaceName, style = PlantupiaText.itemTitle)
+                                environment?.let { Text(it.label, style = PlantupiaText.supporting) }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = spaceLocation, onValueChange = { spaceLocation = it.take(200) },
                         label = { Text("Location (optional)") }, singleLine = true,
@@ -670,7 +675,7 @@ internal fun SpaceOption(
     selected: Boolean,
     modifier: Modifier,
     artwork: Int? = null,
-    icon: NovaIconAsset = NovaIconAsset.Home,
+    icon: Int = NovaIconAsset.Home.drawableRes,
     multiple: Boolean = false,
     choose: () -> Unit,
 ) {
@@ -685,13 +690,17 @@ internal fun SpaceOption(
         if (artwork != null) {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Image(painterResource(artwork), null, Modifier.fillMaxWidth().height(58.dp), contentScale = ContentScale.Fit)
-                Text(label, style = PlantupiaText.itemTitle)
+                Image(painterResource(artwork), null,
+                    Modifier.fillMaxWidth().height(70.dp).clip(PlantupiaShapes.badge), contentScale = ContentScale.Crop)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (selected) NovaIcon(NovaIconAsset.Check, null, Modifier.size(15.dp), tint = ink)
+                    Text(label, style = PlantupiaText.itemTitle)
+                }
             }
         } else {
             Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                NovaIcon(icon, null, Modifier.size(17.dp), tint = ink)
+                androidx.compose.material3.Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
                 Text(label, style = PlantupiaText.supporting, color = ink)
             }
         }

@@ -5,6 +5,10 @@ package com.nova.app.feature.plants
 import android.content.SharedPreferences
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,11 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.nova.app.core.network.ApiResult
 import com.nova.app.feature.plants.data.PlantupiaLibrarySpecies
@@ -51,7 +57,7 @@ private val referenceFields = mapOf(
     "common_name" to "Common name", "habitat" to "Habitat", "growth" to "Growth",
     "light" to "Light", "water" to "Water", "soil" to "Soil", "temperature" to "Temperature",
     "humidity" to "Humidity", "toxicity" to "Toxicity", "propagation" to "Propagation",
-    "pests" to "Pests", "diseases" to "Diseases",
+    "pests" to "Pests", "diseases" to "Diseases", "seasonal_care" to "Seasonal care",
 )
 
 @Composable
@@ -64,6 +70,7 @@ internal fun PlantupiaLibraryRoute(
 ) {
     val context = LocalContext.current
     val repository = remember(context, accountId) { PlantupiaRepository(context.applicationContext) }
+    val focus = LocalFocusManager.current
     val preferences = remember(context) { context.getSharedPreferences("plantupia_species_history", 0) }
     val accountKey = accountId.toString()
     var recent by remember(accountId) { mutableStateOf(readRecentSpecies(preferences, accountKey)) }
@@ -145,8 +152,10 @@ internal fun PlantupiaLibraryRoute(
             }
             if (globalAvailable) item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !global, onClick = { global = false }, label = { Text("Illustrated library") })
+                    FilterChip(selected = !global, onClick = { global = false }, label = { Text("Illustrated library") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage))
                     FilterChip(selected = global, onClick = { global = true }, label = { Text("All taxonomy") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage),
                         modifier = Modifier.testTag("botanical-global-scope"))
                 }
             }
@@ -155,18 +164,31 @@ internal fun PlantupiaLibraryRoute(
                     value = query, onValueChange = { query = it.take(80) },
                     label = { Text("Search by plant name") },
                     singleLine = true, modifier = Modifier.fillMaxWidth().testTag("botanical-search"),
+                    shape = PlantupiaShapes.inset,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    leadingIcon = { NovaIcon(NovaIconAsset.Search, null, Modifier.size(20.dp), tint = PlantupiaColors.forest) },
                     trailingIcon = {
-                        if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") }
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                            NovaIcon(NovaIconAsset.Close, "Clear search", Modifier.size(20.dp), tint = PlantupiaColors.forest)
+                        }
                     },
                 )
             }
             if (!global) item {
-                TextButton(onClick = { filtersOpen = !filtersOpen }) {
-                    Text(if (filtersOpen) "Hide categories" else categories[category] ?: "Plant categories")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { filtersOpen = !filtersOpen }) {
+                        Text(if (filtersOpen) "Hide categories" else categories[category] ?: "Plant categories")
+                    }
+                    if (category.isNotBlank()) TextButton(onClick = { category = ""; filtersOpen = false }) {
+                        Text("Clear category")
+                    }
                 }
                 if (filtersOpen) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (mapOf("" to "All plants") + categories).forEach { (key, label) ->
-                        FilterChip(selected = category == key, onClick = { category = key }, label = { Text(label) })
+                        FilterChip(selected = category == key, onClick = { category = key; filtersOpen = false },
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage))
                     }
                 }
             }
@@ -174,9 +196,14 @@ internal fun PlantupiaLibraryRoute(
                 item {
                     Text("Explore by collection", style = PlantupiaText.editorialHeading, modifier = Modifier.semantics { heading() })
                     val collections = categories.entries.sortedByDescending { it.key in preferredCollections }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 7.dp)) {
-                        items(collections, key = { it.key }) { (key, name) ->
-                            CollectionTile(name, collectionCovers[key]) { category = key }
+                    Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        collections.take(2).forEach { (key, name) ->
+                            CollectionTile(name, collectionCovers[key], Modifier.weight(1f), large = true) { category = key }
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        items(collections.drop(2), key = { it.key }) { (key, name) ->
+                            CollectionTile(name, collectionCovers[key], Modifier.width(136.dp)) { category = key }
                         }
                     }
                 }
@@ -203,7 +230,11 @@ internal fun PlantupiaLibraryRoute(
                 HorizontalDivider(color = PlantupiaColors.border)
             }
             when {
-                loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = PlantupiaColors.forest) }
+                loading -> item {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = PlantupiaColors.forest)
+                    Text(if (query.isBlank()) "Loading the library…" else "Searching plant names…",
+                        style = PlantupiaText.supporting, modifier = Modifier.padding(top = 8.dp))
+                }
                 error != null -> item {
                     Text(error.orEmpty(), style = PlantupiaText.supporting)
                     TextButton(onClick = {
@@ -217,6 +248,9 @@ internal fun PlantupiaLibraryRoute(
                         else -> "No plants match this search."
                     }
                     Text(message, style = PlantupiaText.body)
+                    if (query.isNotBlank() && !global && globalAvailable) {
+                        TextButton(onClick = { global = true }) { Text("Search all taxonomy") }
+                    }
                 }
                 offset != null || cursor != null -> item {
                     TextButton(onClick = {
@@ -254,15 +288,21 @@ private fun SpeciesLibraryRow(species: PlantupiaLibrarySpecies, open: () -> Unit
 }
 
 @Composable
-private fun CollectionTile(label: String, photo: PlantupiaBotanicalPhoto?, open: () -> Unit) {
-    Surface(onClick = open, color = PlantupiaColors.paper, shape = PlantupiaShapes.inset,
-        modifier = Modifier.width(143.dp)) {
+private fun CollectionTile(
+    label: String,
+    photo: PlantupiaBotanicalPhoto?,
+    modifier: Modifier,
+    large: Boolean = false,
+    open: () -> Unit,
+) {
+    Surface(onClick = open, color = PlantupiaColors.paper, shape = PlantupiaShapes.inset, modifier = modifier) {
         Column {
-            Box(Modifier.fillMaxWidth().height(85.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(if (large) 112.dp else 78.dp), contentAlignment = Alignment.Center) {
                 if (photo == null) NovaIcon(NovaIconAsset.Plants, null, Modifier.size(29.dp), tint = PlantupiaColors.forest)
                 else PlantupiaBotanicalImage(photo, null, Modifier.matchParentSize(), thumbnail = true)
             }
-            Text(label, style = PlantupiaText.itemTitle, modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
+            Text(label, style = if (large) PlantupiaText.itemTitle else PlantupiaText.supporting,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
         }
     }
 }
@@ -334,6 +374,14 @@ internal fun PlantupiaSpeciesRoute(
                 }
             } else {
                 val species = detail.species
+                val sectionScope = rememberCoroutineScope()
+                val careSection = remember { BringIntoViewRequester() }
+                val identitySection = remember { BringIntoViewRequester() }
+                val growingSection = remember { BringIntoViewRequester() }
+                val facts = detail.knowledge.filter {
+                    it.optString("field") != "common_name" &&
+                        it.optString("field") in referenceFields && it.optString("value").isNotBlank()
+                }
                 Text(species.displayName(), style = PlantupiaText.pageHeading, modifier = Modifier.semantics { heading() })
                 if (species.displayName() != species.scientificName) {
                     Text(species.scientificName, style = PlantupiaText.body.copy(fontStyle = FontStyle.Italic))
@@ -366,6 +414,42 @@ internal fun PlantupiaSpeciesRoute(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PlantupiaColors.forest),
                 ) { Text("Add to my plants") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (facts.isNotEmpty()) AssistChip(
+                        onClick = { sectionScope.launch { growingSection.bringIntoView() } }, label = { Text("Habitat") },
+                    )
+                    AssistChip(
+                        onClick = { sectionScope.launch { careSection.bringIntoView() } }, label = { Text("Care") },
+                    )
+                    AssistChip(
+                        onClick = { sectionScope.launch { identitySection.bringIntoView() } }, label = { Text("Taxonomy") },
+                    )
+                }
+                if (facts.isNotEmpty()) {
+                    HorizontalDivider(color = PlantupiaColors.border)
+                    Text("Growing and habitat", style = PlantupiaText.editorialHeading,
+                        modifier = Modifier.bringIntoViewRequester(growingSection).semantics { heading() })
+                    for ((field, values) in facts.groupBy { it.optString("field") }) {
+                        Text(referenceFields.getValue(field), style = PlantupiaText.itemTitle)
+                        for (fact in values) {
+                            Text(fact.optString("value"), style = PlantupiaText.body)
+                            BotanicalSourceLink(fact.optString("attribution").ifBlank { "Reference source" },
+                                fact.optString("source_url"))
+                        }
+                    }
+                }
+                HorizontalDivider(color = PlantupiaColors.border)
+                Text("Care guide", style = PlantupiaText.editorialHeading,
+                    modifier = Modifier.bringIntoViewRequester(careSection).semantics { heading() })
+                val guide = detail.guide
+                if (guide == null) Text("A reviewed in-app care guide is unavailable for this species.", style = PlantupiaText.supporting)
+                else SpeciesGuide(guide)
+                detail.taxonomy?.let {
+                    BotanicalSourceLink("Growing information from NC State Extension", it.optString("horticulture_url"))
+                }
+                HorizontalDivider(color = PlantupiaColors.border)
+                Text("Botanical identity", style = PlantupiaText.editorialHeading,
+                    modifier = Modifier.bringIntoViewRequester(identitySection).semantics { heading() })
                 val aliases = species.aliases.filterNot { it.equals(species.displayName(), true) }.distinct()
                 if (aliases.isNotEmpty()) {
                     Text("Also known as", style = PlantupiaText.editorialHeading)
@@ -395,24 +479,6 @@ internal fun PlantupiaSpeciesRoute(
                     if (accepted.isNotBlank()) {
                         BotanicalSourceLink("Accepted name at Kew · $accepted", taxonomy.optString("accepted_name_url"))
                     }
-                }
-                if (detail.knowledge.isNotEmpty()) {
-                    Text("Botanical references", style = PlantupiaText.editorialHeading)
-                    for (fact in detail.knowledge) {
-                        val label = referenceFields[fact.optString("field")] ?: continue
-                        val value = fact.optString("value")
-                        if (value.isBlank()) continue
-                        Text(label, style = PlantupiaText.itemTitle)
-                        Text(value, style = PlantupiaText.body)
-                        BotanicalSourceLink(fact.optString("attribution").ifBlank { "Reference source" }, fact.optString("source_url"))
-                    }
-                }
-                Text("Care guide", style = PlantupiaText.editorialHeading)
-                val guide = detail.guide
-                if (guide == null) Text("A reviewed in-app care guide is unavailable for this species.", style = PlantupiaText.supporting)
-                else SpeciesGuide(guide)
-                detail.taxonomy?.let {
-                    BotanicalSourceLink("Growing information from NC State Extension", it.optString("horticulture_url"))
                 }
             }
         }

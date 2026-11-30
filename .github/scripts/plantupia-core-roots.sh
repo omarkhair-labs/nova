@@ -262,12 +262,29 @@ run_pass() {
   adb_bounded logcat -c
   if ! kill -0 "$backend_pid" 2>/dev/null; then exit 1; fi
 
-  local instrument_status=0
+  local instrument_status=0 record=false
+  if [[ "$label" == nominal-390dp ]]; then
+    record=true
+    adb_bounded shell rm -rf /sdcard/Download/plantupia-core-roots
+  fi
   timeout --signal=TERM --kill-after=10s 12m adb shell am instrument -w -r \
-    -e class "$test_class" -e plantupiaCapture true \
+    -e class "$test_class" -e plantupiaCapture true -e plantupiaRecord "$record" \
     -e botanicalLiveScientificName Monstera_deliciosa -e botanicalLiveSearch Philodendron_pertusum "$runner" \
     > "$qa_root/instrumentation-$label.txt" 2>&1 || instrument_status=$?
   sanitize "$qa_root/instrumentation-$label.txt" "$directory/instrumentation-redacted.txt"
+  if [[ "$record" == true ]]; then
+    local clips="$output/craft-evidence/journey-recordings"
+    mkdir -p "$clips"
+    for name in 01-onboarding-library-and-add-plant 02-private-photos-care-and-health 03-collection-space-care; do
+      local source="/sdcard/Download/plantupia-core-roots/$name.mp4"
+      if ! adb_bounded pull "$source" "$clips/$name.mp4" > "$directory/$name-recording.txt" 2>&1 ||
+          ! ffprobe -v error -select_streams v:0 -show_entries stream=codec_name "$clips/$name.mp4" > /dev/null 2>&1; then
+        rm -f "$clips/$name.mp4"
+        echo "::warning::The emulator did not produce a playable $name recording."
+      fi
+    done
+    adb_bounded shell rm -rf /sdcard/Download/plantupia-core-roots
+  fi
   if [[ -e "$images" ]]; then
     echo "::error::Refusing stale screenshot evidence for $label." >&2
     exit 1
@@ -349,7 +366,8 @@ names = [
     "18-owner-plant-detail", "19-owner-plant-care", "20-owner-plant-history", "21-owner-plant-guide",
     "22-place-without-survey", "23-plain-private-history", "24-capture-permission", "25-calendar-visit-return",
     "26-consumer-onboarding", "27-consumer-library", "28-consumer-species", "29-consumer-space",
-    "30-consumer-plant", "31-consumer-task", "32-consumer-health",
+    "30-consumer-plant", "31-consumer-task", "32-consumer-health", "35-private-photo-history",
+    "26a-consumer-preferences", "33-consumer-inline-new-space", "34-consumer-draft-restored",
 ]
 captures = []
 for name in names:
