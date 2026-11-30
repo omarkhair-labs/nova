@@ -413,6 +413,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Continue")
         clickText("Explore the botanical library")
         awaitText("Botanical library")
+        scrollToText("Indoor plants").assertIsDisplayed()
         capture("27-consumer-library")
         val botanicalSearch = awaitNode(hasTestTag("botanical-search") and hasSetTextAction())
         val arguments = InstrumentationRegistry.getArguments()
@@ -487,6 +488,23 @@ class PlantupiaCoreRootsInstrumentedTest {
         capture("32-consumer-health")
         val plants = runBlocking { repository.plants() } as ApiResult.Success
         assertTrue(plants.value.single().name == "QA Monstera")
+
+        clickText("Create")
+        clickText("Add plant")
+        awaitText("Identify from a photo")
+        clickText("Add without a species")
+        fillScenario("Plant name *", "QA retained draft")
+        clickText("Create a new space")
+        clickText("Outdoor")
+        clickText("Balcony")
+        capture("33-consumer-inline-new-space")
+        clickText("Continue")
+        clickText("Create space & continue")
+        awaitText("A name and a place")
+        awaitText("QA retained draft")
+        scrollToText("Balcony").assertIsDisplayed()
+        capture("34-consumer-draft-restored")
+        clickText("Cancel")
     }
 
     private fun dismissLocationPermission() {

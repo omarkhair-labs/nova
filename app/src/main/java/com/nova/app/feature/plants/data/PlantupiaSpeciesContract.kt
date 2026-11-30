@@ -22,6 +22,7 @@ internal data class PlantupiaSpeciesPage(
     val photoIdentificationEnabled: Boolean,
     val nextCursor: String? = null,
     val globalTaxonomyAvailable: Boolean = false,
+    val collectionCovers: Map<String, PlantupiaBotanicalPhoto> = emptyMap(),
 )
 
 internal data class PlantupiaSpeciesProfile(
@@ -30,6 +31,7 @@ internal data class PlantupiaSpeciesProfile(
     val guide: JSONObject?,
     val scientificSynonyms: List<String>,
     val knowledge: List<JSONObject>,
+    val gallery: List<PlantupiaBotanicalPhoto> = emptyList(),
 )
 
 /** Species use stable reference slugs, independent of personal plant UUIDs. */
@@ -40,10 +42,14 @@ internal fun parsePlantupiaSpeciesPage(body: JSONObject, offset: Int): ApiResult
     parsePlantupiaResponse(body) { envelope ->
         val next = envelope.optInt("next_offset", -1).takeIf { !envelope.isNull("next_offset") }
         require(next == null || next > offset)
+        val covers = envelope.optJSONObject("collection_covers") ?: JSONObject()
         PlantupiaSpeciesPage(
             speciesRows(envelope), next, envelope.optBoolean("photo_identification_enabled"),
             envelope.optString("next_cursor").takeIf { !envelope.isNull("next_cursor") && it.isNotBlank() },
             envelope.optBoolean("global_taxonomy_available"),
+            covers.keys().asSequence().take(11).mapNotNull { name ->
+                covers.optJSONObject(name)?.let(::parsePhoto)?.let { name to it }
+            }.toMap(),
         )
     }
 
@@ -53,10 +59,12 @@ internal fun parsePlantupiaSpeciesProfile(body: JSONObject, key: String): ApiRes
         require(species.key == key)
         val synonyms = item.optJSONArray("scientific_synonyms") ?: JSONArray()
         val knowledge = item.optJSONArray("knowledge") ?: JSONArray()
+        val gallery = item.optJSONArray("gallery") ?: JSONArray()
         PlantupiaSpeciesProfile(
             species, item.optJSONObject("taxonomy"), item.optJSONObject("guide"),
             (0 until synonyms.length()).mapNotNull { synonyms.optString(it).takeIf(String::isNotBlank) },
             (0 until knowledge.length()).mapNotNull { knowledge.optJSONObject(it) },
+            (0 until minOf(gallery.length(), 6)).mapNotNull { gallery.optJSONObject(it)?.let(::parsePhoto) },
         )
     }
 
@@ -68,19 +76,6 @@ private fun speciesRows(envelope: JSONObject): List<PlantupiaLibrarySpecies> {
 
 private fun parseSpecies(raw: JSONObject): PlantupiaLibrarySpecies {
     val aliases = raw.optJSONArray("aliases") ?: JSONArray()
-    val photo = raw.optJSONObject("photo")?.let { image ->
-        val url = image.optString("url")
-        val thumbnail = image.optString("thumbnail_url")
-        val author = image.optString("attribution")
-        val license = image.optString("license_url")
-        val source = image.optString("source_url")
-        if (allowedPhotoUrl(url) && allowedPhotoUrl(thumbnail) &&
-            license.startsWith("https://") && source.startsWith("https://") && author.isNotBlank()
-        ) {
-            PlantupiaBotanicalPhoto(url, thumbnail, author, license, source, image.optString("identifier"),
-                image.optString("modifications"))
-        } else null
-    }
     return PlantupiaLibrarySpecies(
         key = requiredPlantupiaString(raw, "key"),
         scientificName = requiredPlantupiaString(raw, "scientific_name"),
@@ -89,8 +84,20 @@ private fun parseSpecies(raw: JSONObject): PlantupiaLibrarySpecies {
         },
         reviewedGuideAvailable = raw.optBoolean("has_published_guide"),
         commonName = raw.optString("common_name"),
-        photo = photo,
+        photo = raw.optJSONObject("photo")?.let(::parsePhoto),
     )
+}
+
+private fun parsePhoto(image: JSONObject): PlantupiaBotanicalPhoto? {
+    val url = image.optString("url")
+    val thumbnail = image.optString("thumbnail_url")
+    val author = image.optString("attribution")
+    val license = image.optString("license_url")
+    val source = image.optString("source_url")
+    if (!allowedPhotoUrl(url) || !allowedPhotoUrl(thumbnail) || !license.startsWith("https://") ||
+        !source.startsWith("https://") || author.isBlank()) return null
+    return PlantupiaBotanicalPhoto(url, thumbnail, author, license, source, image.optString("identifier"),
+        image.optString("modifications"))
 }
 
 private fun allowedPhotoUrl(url: String): Boolean {

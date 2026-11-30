@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from html import unescape
 from io import BytesIO
 from urllib.parse import urlparse
+from uuid import UUID
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.core.files.base import ContentFile
@@ -198,9 +199,18 @@ def recheck_license(asset, client):
         return format_license(metadata.get("LicenseUrl", {}).get("value", "")) == asset.license_url
     if asset.provider == "inaturalist":
         obs_id = asset.evidence.get("observation_id")
-        if not isinstance(obs_id, int):
-            return False
-        result = client.json("https://api.inaturalist.org/v1/observations/" + str(obs_id)).get("results", [])
+        endpoint = "https://api.inaturalist.org/v1/observations"
+        if isinstance(obs_id, int):
+            result = client.json(f"{endpoint}/{obs_id}").get("results", [])
+        else:
+            try:
+                observation_uuid = str(UUID(asset.evidence.get("observation_uuid", "")))
+            except (ValueError, TypeError, AttributeError):
+                return False
+            result = client.json(endpoint, uuid=observation_uuid, per_page=1).get("results", [])
+            result = [obs for obs in result if obs.get("uuid") == observation_uuid
+                      and (obs.get("taxon") or {}).get("id") == asset.evidence.get("taxon_id")
+                      and obs.get("quality_grade") == "research"]
         for obs in result:
             for photo in obs.get("photos", []):
                 if str(photo.get("id")) == asset.provider_id:

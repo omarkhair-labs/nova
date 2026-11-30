@@ -18,6 +18,12 @@ CATEGORIES = frozenset((
     "herbs", "climbers", "ferns", "edible", "tropical",
 ))
 ILLUSTRATED_CURSOR_SALT = "plantupia-illustrated-library"
+COLLECTION_COVERS = {
+    "indoor": "monstera-deliciosa", "outdoor": "bougainvillea-glabra", "succulents": "crassula-ovata",
+    "cacti": "mammillaria-elongata", "flowering": "begonia-maculata", "trees": "jacaranda-mimosifolia",
+    "herbs": "ocimum-basilicum", "climbers": "epipremnum-aureum", "ferns": "asplenium-nidus",
+    "edible": "ficus-carica", "tropical": "delonix-regia",
+}
 
 
 def visible_species():
@@ -105,11 +111,16 @@ class BotanicalSpeciesLibraryView(APIView):
         names = {}
         for fact in BotanicalFact.objects.filter(source_id__in=source_ids, field="common_name", state="sourced"):
             names.setdefault(fact.source_id, []).append({"name": fact.value, "language": fact.language})
+        covers = {}
+        if not (query or category or token or offset):
+            covers = dict(BotanicalSpecies.objects.filter(key__in=COLLECTION_COVERS.values())
+                          .exclude(reference_photo={}).values_list("key", "reference_photo"))
         return Response({
             "results": [species_summary(item, public_photo(photos.get(item.wcvp_id), request), names.get(item.wcvp_id, ()))
                         for item in rows[:page_size]],
             "next_offset": next_offset,
             "next_cursor": next_cursor,
+            "collection_covers": {category: covers[key] for category, key in COLLECTION_COVERS.items() if key in covers},
             "global_taxonomy_available": active_release() is not None,
             "photo_identification_enabled": bool(
                 settings.PLANTUPIA_LIVING_SYSTEMS_ENABLED and settings.PLANTUPIA_SPECIES_MODEL_DIR
@@ -152,9 +163,15 @@ class BotanicalSpeciesLibraryDetailView(APIView):
                 result["common_name"] = result["common_name"] or common_name
                 result["aliases"] = aliases
         from .guide_serialization import serialize_published_guide
+        gallery = []
+        if taxon:
+            gallery = [public_photo(asset, request) for asset in BotanicalMedia.objects.filter(
+                source_id=taxon.source_id, state="approved", primary=False,
+            ).exclude(variants={}).order_by("id")[:6]]
         return Response({
             **result,
             "key": key,
             "guide": serialize_published_guide(guide) if guide else None,
+            "gallery": gallery,
             "notice": "The species reference describes a type of plant. It does not identify an individual specimen.",
         }, headers={"Cache-Control": "private, no-store"})
