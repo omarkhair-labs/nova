@@ -344,33 +344,25 @@ private fun PlantupiaAccountSelfServiceForms(
                 onBack = if (spaceChapter > 0) ({ spaceChapter--; error = null }) else null,
             ) {
                 if (spaceChapter == 0) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PlantupiaEnvironment.entries.forEach { environment ->
-                            SpaceOption(environment.label, spaceEnvironment == environment.key,
-                                Modifier.weight(1f), artwork = environment.artwork) {
-                                if (spaceEnvironment != environment.key) {
-                                    if (spaceName == spaceTemplate) spaceName = ""
-                                    spaceEnvironment = environment.key
-                                    spaceTemplate = ""
-                                }
+                    PlantupiaPlaceOptionGrid(PlantupiaEnvironment.entries) { environment, modifier, stacked ->
+                        SpaceOption(environment.label, spaceEnvironment == environment.key, modifier,
+                            artwork = environment.artwork, horizontalArtwork = stacked) {
+                            if (spaceEnvironment != environment.key) {
+                                if (spaceName == spaceTemplate) spaceName = ""
+                                spaceEnvironment = environment.key
+                                spaceTemplate = ""
                             }
                         }
                     }
                     val templates = PlantupiaEnvironment.entries.firstOrNull { it.key == spaceEnvironment }?.templates
                     if (templates != null) {
                         Text("Choose a template", style = PlantupiaText.itemTitle)
-                        (templates + customPlaceTemplate).chunked(2).forEach { group ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                group.forEach { template ->
-                                    SpaceOption(template.label, spaceTemplate == template.label,
-                                        Modifier.weight(1f), icon = template.icon) {
-                                        if (spaceTemplate != template.label) {
-                                            spaceTemplate = template.label
-                                            spaceName = if (template == customPlaceTemplate) "" else template.label
-                                        }
-                                    }
+                        PlantupiaPlaceOptionGrid(templates + customPlaceTemplate) { template, modifier, _ ->
+                            SpaceOption(template.label, spaceTemplate == template.label, modifier, icon = template.icon) {
+                                if (spaceTemplate != template.label) {
+                                    spaceTemplate = template.label
+                                    spaceName = if (template == customPlaceTemplate) "" else template.label
                                 }
-                                if (group.size == 1) Box(Modifier.weight(1f))
                             }
                         }
                     }
@@ -670,6 +662,24 @@ private fun PlantupiaAccountSelfServiceForms(
 
 
 @Composable
+internal fun <T> PlantupiaPlaceOptionGrid(
+    options: List<T>,
+    option: @Composable (T, Modifier, Boolean) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 258.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            options.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { entry -> option(entry, Modifier.weight(1f), columns == 1) }
+                    if (row.size < columns) Box(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SpaceOption(
     label: String,
     selected: Boolean,
@@ -677,6 +687,7 @@ internal fun SpaceOption(
     artwork: Int? = null,
     icon: Int = NovaIconAsset.Home.drawableRes,
     multiple: Boolean = false,
+    horizontalArtwork: Boolean = false,
     choose: () -> Unit,
 ) {
     val selection = if (multiple) modifier.toggleable(value = selected, role = Role.Checkbox) { choose() }
@@ -687,7 +698,15 @@ internal fun SpaceOption(
         color = if (selected) PlantupiaColors.softSage else PlantupiaColors.cream,
         border = BorderStroke(1.dp, if (selected) ink else PlantupiaColors.border),
     ) {
-        if (artwork != null) {
+        if (artwork != null && horizontalArtwork) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Image(painterResource(artwork), null, Modifier.size(78.dp, 51.dp).clip(PlantupiaShapes.badge),
+                    contentScale = ContentScale.Crop)
+                Text(label, style = PlantupiaText.itemTitle, modifier = Modifier.weight(1f))
+                if (selected) NovaIcon(NovaIconAsset.Check, null, Modifier.size(18.dp), tint = ink)
+            }
+        } else if (artwork != null) {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Image(painterResource(artwork), null,

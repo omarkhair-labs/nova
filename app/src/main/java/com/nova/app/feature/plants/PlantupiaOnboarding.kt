@@ -118,12 +118,10 @@ internal fun PlantupiaOnboarding(
                             settings = if (id in settings) settings - id else settings + id
                             store.settings = settings
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PlantupiaEnvironment.entries.forEach { environment ->
-                                SpaceOption("${environment.label}s", environment.key in settings, Modifier.weight(1f),
-                                    artwork = environment.artwork, multiple = true) {
-                                    togglePreference(environment.key)
-                                }
+                        PlantupiaPlaceOptionGrid(PlantupiaEnvironment.entries) { environment, modifier, stacked ->
+                            SpaceOption("${environment.label}s", environment.key in settings, modifier,
+                                artwork = environment.artwork, multiple = true, horizontalArtwork = stacked) {
+                                togglePreference(environment.key)
                             }
                         }
                         SpaceOption("In a garden", "edible" in settings, Modifier.fillMaxWidth(),

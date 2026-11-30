@@ -515,7 +515,10 @@ class PlantupiaCoreRootsInstrumentedTest {
             val result = runBlocking { repository.historyPage(created.id) } as? ApiResult.Success
             result?.value?.events?.any { it.kind == "outcome" && it.note.startsWith("Completed:") } == true
         }
+        scrollToText("Find a saved note or date")
         scrollToText("Completed: Clean leaves", substring = true)
+        compose.waitForIdle()
+        scrollToText("Completed: Clean leaves", substring = true).assertIsDisplayed()
         capture("36-completed-care-task")
         tab("Health")
         clickText("Roots")

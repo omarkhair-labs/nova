@@ -125,6 +125,7 @@ fun PlantupiaClientSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlantupiaAccountClientSection(
     accountId: Long,
@@ -1681,7 +1682,7 @@ private fun PlantupiaAccountClientSection(
                     selectedPlant, repository,
                     onRecorded = { scope.launch { reloadPlantRecords(selectedPlant.id) } },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { showAssistant = true }) {
                         Text("Ask Plantupia AI", color = deepGreen)
                     }
@@ -2254,6 +2255,7 @@ private fun PlantupiaAccountClientSection(
                                             selectedHistoryDay = null
                                             historyFilter = PlantupiaHistoryFilter.ALL
                                             historyQuery = ""
+                                            detailJump = null
                                             selectedDetailChapter = PlantupiaDetailChapter.HISTORY.name
                                             showFullHistory = true
                                         }
