@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
-import android.os.ParcelFileDescriptor
+import android.util.Log
 import android.os.SystemClock
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -44,7 +44,7 @@ class PlantupiaCoreRootsInstrumentedTest {
     private val context get() = instrumentation.targetContext
     private lateinit var fixture: JSONObject
     private var scenario: ActivityScenario<MainActivity>? = null
-    private var videoPid: Int? = null
+    private var activeJourneyVideo: String? = null
 
     @Before fun requireDisposableLocalFixture() {
         val origin = URI(NovaMessagingRepository.PRODUCTION_API_URL)
@@ -477,6 +477,7 @@ class PlantupiaCoreRootsInstrumentedTest {
                 repository.recordWithPhoto(created.id, "observation", "QA private photo", Uri.fromFile(image))
             }
             assertTrue("The disposable backend must save the private photograph.", result is ApiResult.Success)
+            runBlocking { repository.confirmSubmission(created.id, "event", (result as ApiResult.Success).value) }
         } finally {
             image.delete()
         }
@@ -498,6 +499,14 @@ class PlantupiaCoreRootsInstrumentedTest {
             val list = runBlocking { repository.plants() } as? ApiResult.Success
             list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
         }
+        clickText("Complete task")
+        clickText("Save completed task")
+        compose.waitUntil(30_000) {
+            val result = runBlocking { repository.historyPage(created.id) } as? ApiResult.Success
+            result?.value?.events?.any { it.kind == "outcome" && it.note.startsWith("Completed:") } == true
+        }
+        scrollToText("Completed: Clean leaves", substring = true)
+        capture("36-completed-care-task")
         tab("Health")
         clickText("Roots")
         clickText("Possible root rot")
@@ -528,24 +537,16 @@ class PlantupiaCoreRootsInstrumentedTest {
         stopJourneyVideo()
     }
 
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .bufferedReader().use { it.readText().trim() }
-
     private fun startJourneyVideo(name: String) {
         if (InstrumentationRegistry.getArguments().getString("plantupiaRecord") != "true") return
-        require(name.matches(Regex("[0-9]{2}-[a-z-]+")))
         stopJourneyVideo()
-        val folder = "/sdcard/Download/plantupia-core-roots"
-        shell("mkdir -p $folder")
-        val command = "screenrecord --size 544x1120 --bit-rate 2500000 --time-limit 180 $folder/$name.mp4"
-        videoPid = shell("sh -c '$command >/dev/null 2>&1 & echo \$!'").lineSequence().firstOrNull()?.toIntOrNull()
+        Log.i("PlantupiaJourney", "begin $name")
+        activeJourneyVideo = name
     }
 
     private fun stopJourneyVideo() {
-        val pid = videoPid ?: return
-        shell("kill -INT $pid")
-        videoPid = null
+        activeJourneyVideo?.let { Log.i("PlantupiaJourney", "end $it") }
+        activeJourneyVideo = null
     }
 
     private fun dismissLocationPermission() {

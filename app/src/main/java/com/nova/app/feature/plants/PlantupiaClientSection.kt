@@ -23,6 +23,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -2249,6 +2251,9 @@ private fun PlantupiaAccountClientSection(
                                             followUpTarget = null
                                             followUpResult = ""
                                             reloadPlantRecords(selectedPlant.id)
+                                            selectedHistoryDay = null
+                                            historyFilter = PlantupiaHistoryFilter.ALL
+                                            historyQuery = ""
                                             selectedDetailChapter = PlantupiaDetailChapter.HISTORY.name
                                             showFullHistory = true
                                         }
@@ -2259,7 +2264,13 @@ private fun PlantupiaAccountClientSection(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = deepGreen),
-                    ) { Text(if (saving) "Saving outcome…" else "Save outcome and close check-in", color = white) }
+                    ) {
+                        Text(when {
+                            saving -> "Saving outcome…"
+                            completingTask -> "Save completed task"
+                            else -> "Save outcome and close check-in"
+                        }, color = white)
+                    }
                 }
             }
             } // actual next-check actions belong to the Care chapter
@@ -2395,23 +2406,7 @@ private fun PlantupiaAccountClientSection(
                 )
                 Text("Searches records loaded for this plant, including linked outcomes.",
                     style = PlantupiaText.supporting)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PlantupiaHistoryFilter.entries.size) { index ->
-                        val filter = PlantupiaHistoryFilter.entries[index]
-                        OutlinedButton(
-                            onClick = { historyFilter = filter },
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp, if (historyFilter == filter) deepGreen else sage,
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (historyFilter == filter) deepGreen else white,
-                                contentColor = if (historyFilter == filter) white else deepGreen,
-                            ),
-                        ) {
-                            Text(filter.label, fontSize = 12.sp)
-                        }
-                    }
-                }
+                PlantupiaHistoryFilters(historyFilter) { historyFilter = it }
             }
             val visibleHistory = if (historyReady) {
                 val matching = filteredPlantupiaHistory(
@@ -2651,5 +2646,24 @@ private fun PlantupiaPanel(content: @Composable ColumnScope.() -> Unit) {
             verticalArrangement = Arrangement.spacedBy(9.dp),
             content = content,
         )
+    }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlantupiaHistoryFilters(
+    selected: PlantupiaHistoryFilter,
+    onSelect: (PlantupiaHistoryFilter) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlantupiaHistoryFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = selected == filter,
+                onClick = { onSelect(filter) },
+                label = { Text(filter.label) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage),
+            )
+        }
     }
 }

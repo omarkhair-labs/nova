@@ -176,7 +176,7 @@ internal fun PlantupiaLibraryRoute(
                 )
             }
             if (!global) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { filtersOpen = !filtersOpen }) {
                         Text(if (filtersOpen) "Hide categories" else categories[category] ?: "Plant categories")
                     }

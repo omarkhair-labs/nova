@@ -262,10 +262,16 @@ run_pass() {
   adb_bounded logcat -c
   if ! kill -0 "$backend_pid" 2>/dev/null; then exit 1; fi
 
-  local instrument_status=0 record=false
+  local instrument_status=0 record=false video_pid='' recording_origin=''
+  local recording="/sdcard/Download/plantupia-core-roots-session.mp4"
   if [[ "$label" == nominal-390dp ]]; then
     record=true
-    adb_bounded shell rm -rf /sdcard/Download/plantupia-core-roots
+    adb_bounded shell rm -f "$recording"
+    recording_origin="$(adb_bounded shell date +%s.%N | tr -d '\r')"
+    adb shell screenrecord --size 544x1120 --bit-rate 2500000 --time-limit 180 "$recording" \
+      > "$directory/screenrecord.txt" 2>&1 &
+    video_pid=$!
+    sleep 1
   fi
   timeout --signal=TERM --kill-after=10s 12m adb shell am instrument -w -r \
     -e class "$test_class" -e plantupiaCapture true -e plantupiaRecord "$record" \
@@ -273,17 +279,60 @@ run_pass() {
     > "$qa_root/instrumentation-$label.txt" 2>&1 || instrument_status=$?
   sanitize "$qa_root/instrumentation-$label.txt" "$directory/instrumentation-redacted.txt"
   if [[ "$record" == true ]]; then
+    adb_bounded shell pkill -2 -x screenrecord >/dev/null 2>&1 || true
+    wait "$video_pid" || true
     local clips="$output/craft-evidence/journey-recordings"
     mkdir -p "$clips"
-    for name in 01-onboarding-library-and-add-plant 02-private-photos-care-and-health 03-collection-space-care; do
-      local source="/sdcard/Download/plantupia-core-roots/$name.mp4"
-      if ! adb_bounded pull "$source" "$clips/$name.mp4" > "$directory/$name-recording.txt" 2>&1 ||
-          ! ffprobe -v error -select_streams v:0 -show_entries stream=codec_name "$clips/$name.mp4" > /dev/null 2>&1; then
-        rm -f "$clips/$name.mp4"
-        echo "::warning::The emulator did not produce a playable $name recording."
-      fi
-    done
-    adb_bounded shell rm -rf /sdcard/Download/plantupia-core-roots
+    adb_bounded logcat -d -v epoch -s PlantupiaJourney:I > "$directory/journey-markers.txt" 2>&1 || true
+    if adb_bounded pull "$recording" "$qa_root/native-session.mp4" > "$directory/pull-recording.txt" 2>&1; then
+      python3 - "$qa_root/native-session.mp4" "$directory/journey-markers.txt" "$clips" "$recording_origin" <<'PYVIDEO'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+source, markers, output = map(Path, sys.argv[1:4])
+try:
+    origin = float(sys.argv[4])
+except ValueError:
+    origin = float(sys.argv[4].split(".")[0])
+try:
+    info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                    "default=noprint_wrappers=1:nokey=1", str(source)], text=True)
+    duration = float(info.strip())
+except (OSError, ValueError, subprocess.CalledProcessError):
+    print("::warning::The emulator did not produce a playable Android session.")
+    sys.exit(0)
+
+starts = {}
+clips = 0
+for line in markers.read_text().splitlines():
+    match = re.search(r"^\s*([0-9.]+).*PlantupiaJourney:\s+(begin|end) ([0-9]{2}-[a-z-]+)$", line)
+    if not match:
+        continue
+    instant, kind, name = match.groups()
+    offset = max(float(instant) - origin, 0)
+    if kind == "begin":
+        starts[name] = max(offset - 1.5, 0)
+    elif name in starts:
+        beginning = starts.pop(name)
+        end = min(offset + .3, duration)
+        if end <= beginning:
+            continue
+        destination = output / (name + ".mp4")
+        result = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(beginning),
+            "-i", str(source), "-t", str(end-beginning), "-an", "-c:v", "libx264",
+            "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", str(destination)],
+            timeout=90, check=False)
+        if result.returncode == 0:
+            clips += 1
+        else:
+            destination.unlink(missing_ok=True)
+if clips == 0:
+    (output / "native-session.mp4").write_bytes(source.read_bytes())
+PYVIDEO
+    fi
+    adb_bounded shell rm -f "$recording"
   fi
   if [[ -e "$images" ]]; then
     echo "::error::Refusing stale screenshot evidence for $label." >&2
@@ -368,6 +417,7 @@ names = [
     "26-consumer-onboarding", "27-consumer-library", "28-consumer-species", "29-consumer-space",
     "30-consumer-plant", "31-consumer-task", "32-consumer-health", "35-private-photo-history",
     "26a-consumer-preferences", "33-consumer-inline-new-space", "34-consumer-draft-restored",
+    "36-completed-care-task",
 ]
 captures = []
 for name in names:

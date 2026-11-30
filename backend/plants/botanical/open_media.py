@@ -1,4 +1,5 @@
 """Checkpointed joins over official iNaturalist Open Data TSV snapshots."""
+from dataclasses import replace
 import gzip
 import hashlib
 from itertools import islice
@@ -14,12 +15,32 @@ from .providers import ProviderClient
 ORIGIN = "https://inaturalist-open-data.s3.amazonaws.com"
 LICENSES = {"cc0": CC0, "cc-by": CC_BY}
 FORMATS = {"jpg", "jpeg", "png", "webp"}
+LARGE_LONG_EDGE = 1024
+SAFE_LARGE_SHORT_EDGE = 560
+# Commonly cultivated indoor and garden plants, edible plants, and Egyptian and regional flora.
+# The source still has to supply a unique exact accepted-name match and research-grade media.
 GROWER_PRIORITY = (
-    "Adenium obesum", "Agave americana", "Anthurium andraeanum", "Begonia rex", "Ceratonia siliqua",
-    "Cucumis sativus", "Cyperus papyrus", "Ficus lyrata", "Gardenia jasminoides", "Hibiscus rosa-sinensis",
-    "Hoya carnosa", "Monstera adansonii", "Myrtus communis", "Nerium oleander", "Pelargonium graveolens",
-    "Phoenix dactylifera", "Pistacia lentiscus", "Punica granatum", "Rosa chinensis", "Salvia officinalis",
-    "Tecoma stans", "Thymus vulgaris", "Vachellia nilotica", "Vachellia tortilis",
+    "Adenium obesum", "Aeonium arboreum", "Agave americana", "Aglaonema commutatum",
+    "Allium schoenoprasum", "Alocasia macrorrhizos", "Aloe arborescens", "Anethum graveolens",
+    "Anthurium andraeanum", "Anthurium scherzerianum", "Aspidistra elatior", "Balanites aegyptiaca",
+    "Begonia maculata", "Begonia rex", "Canna indica", "Carica papaya", "Ceratonia siliqua",
+    "Chamaedorea elegans", "Chrysalidocarpus lutescens", "Ctenanthe setosa", "Cucumis sativus",
+    "Cymbopogon citratus", "Cyperus papyrus", "Dahlia pinnata", "Dieffenbachia seguine",
+    "Dracaena angolensis", "Dracaena fragrans", "Dracaena reflexa", "Echeveria elegans",
+    "Echinacea purpurea", "Ficus benjamina", "Ficus lyrata", "Ficus sycomorus", "Gardenia jasminoides",
+    "Gasteria bicolor", "Goeppertia orbifolia", "Goeppertia roseopicta", "Haworthiopsis attenuata",
+    "Hibiscus rosa-sinensis", "Hoya carnosa", "Hoya kerrii", "Hydrangea macrophylla",
+    "Jasminum officinale", "Jasminum sambac", "Kalanchoe blossfeldiana", "Lavandula dentata",
+    "Lawsonia inermis", "Maranta leuconeura", "Matthiola incana", "Melissa officinalis",
+    "Monstera adansonii", "Moringa peregrina", "Morus alba", "Murraya paniculata", "Myrtus communis",
+    "Nerium oleander", "Origanum majorana", "Origanum vulgare", "Pachira aquatica",
+    "Pelargonium graveolens", "Pelargonium peltatum", "Peperomia obtusifolia",
+    "Philodendron hederaceum", "Phoenix dactylifera", "Pistacia lentiscus", "Plumeria rubra",
+    "Psidium guajava", "Punica granatum", "Rhaphidophora tetrasperma", "Rosa chinensis",
+    "Salvia officinalis", "Scindapsus pictus", "Sedum morganianum", "Syngonium podophyllum",
+    "Tagetes erecta", "Tamarix nilotica", "Tecoma stans", "Thymus vulgaris", "Tillandsia ionantha",
+    "Tradescantia pallida", "Tropaeolum majus", "Vachellia nilotica", "Vachellia tortilis",
+    "Yucca gigantea", "Zephyranthes candida", "Ziziphus spina-christi",
 )
 COLUMNS = {
     "observations": {"observation_uuid", "taxon_id", "quality_grade", "observed_on"},
@@ -148,6 +169,32 @@ def eligible_photos(rows):
             yield photo, row["observation_uuid"], observer, ext, license_code, position, width, height
 
 
+def ranked_candidates(db, limit, per_taxon):
+    return db.execute("""
+        WITH ranked AS (
+            SELECT c.*, photographer.credit,
+                row_number() OVER(PARTITION BY c.taxon ORDER BY c.position, c.year DESC,
+                    min(c.width,c.height) DESC, c.id DESC) AS place,
+                count(*) OVER(PARTITION BY c.taxon) AS abundance
+            FROM candidate c JOIN contributor photographer ON photographer.id=c.contributor
+            LEFT JOIN result previous ON previous.photo=c.id
+            WHERE photographer.credit != '' AND
+                (previous.photo IS NULL OR previous.state NOT IN ('quarantine', 'duplicate_mapping', 'withdrawn'))
+        )
+        SELECT ranked.* FROM ranked LEFT JOIN result ON result.photo=ranked.id
+        LEFT JOIN priority ON priority.taxon=ranked.taxon
+        WHERE place<=? AND (result.photo IS NULL OR result.state='retry')
+        ORDER BY priority.taxon IS NULL, place, abundance DESC, year DESC, ranked.id DESC LIMIT ?
+    """, (per_taxon, limit)).fetchall()
+
+
+def open_data_download_size(width, height):
+    long_side, short_side = max(width, height), min(width, height)
+    if long_side > LARGE_LONG_EDGE and short_side * LARGE_LONG_EDGE >= long_side * SAFE_LARGE_SHORT_EDGE:
+        return "large"
+    return "original"
+
+
 def acquire(db, release, snapshot, limit, per_taxon):
     preferred = set(BotanicalSpecies.objects.filter(wcvp_id__isnull=False, taxonomy_reference__has_key="identifier")
                     .values_list("wcvp_id", flat=True))
@@ -161,36 +208,32 @@ def acquire(db, release, snapshot, limit, per_taxon):
         (external,) for external in mapping.filter(source_id__in=preferred).values_list("external_id", flat=True)
     ))
     db.commit()
-    rows = db.execute("""
-        WITH ranked AS (
-            SELECT c.*, photographer.credit,
-                row_number() OVER(PARTITION BY c.taxon ORDER BY c.position, c.year DESC,
-                    min(c.width,c.height) DESC, c.id DESC) AS place,
-                count(*) OVER(PARTITION BY c.taxon) AS abundance
-            FROM candidate c JOIN contributor photographer ON photographer.id=c.contributor
-            WHERE photographer.credit != ''
-        )
-        SELECT ranked.* FROM ranked LEFT JOIN result ON result.photo=ranked.id
-        LEFT JOIN priority ON priority.taxon=ranked.taxon
-        WHERE place<=? AND (result.photo IS NULL OR result.state='retry')
-        ORDER BY priority.taxon IS NULL, place, abundance DESC, year DESC, ranked.id DESC LIMIT ?
-    """, (per_taxon, limit)).fetchall()
+    rows = ranked_candidates(db, limit, per_taxon)
     resolved = dict(mapping.filter(external_id__in={str(r[8]) for r in rows}).values_list("external_id", "source_id"))
     taxa = {t.source_id: t for t in BotanicalTaxon.objects.filter(release=release, source_id__in=resolved.values())}
     client = ProviderClient()
     outcomes = []
-    for photo, observation, _, extension, code, position, _, _, external, _, credit, *_ in rows:
+    for photo, observation, _, extension, code, position, width, height, external, _, credit, *_ in rows:
         taxon = taxa.get(resolved.get(str(external)))
         if not taxon:
             continue
+        download_size = open_data_download_size(width, height)
         candidate = MediaCandidate(
-            "inaturalist", str(photo), f"{ORIGIN}/photos/{photo}/original.{extension}",
+            "inaturalist", str(photo), f"{ORIGIN}/photos/{photo}/{download_size}.{extension}",
             f"https://www.inaturalist.org/photos/{photo}", credit, LICENSES[code],
             {"name": taxon.name, "taxon_id": external, "observation_uuid": observation,
              "quality_grade": "research", "snapshot": snapshot, "license_code": code,
-             "position": position, "bulk_metadata": True},
+             "position": position, "bulk_metadata": True, "download_variant": download_size},
         )
         asset = qualify(taxon, candidate, client)
+        if download_size == "large" and asset.state == "quarantine" and asset.reason in {
+            "Provider returned HTTP 403.", "Provider returned HTTP 404.",
+            "Photograph is outside the supported resolution.", "Unsupported or unreadable photograph.",
+        }:
+            asset = qualify(taxon, replace(
+                candidate, url=f"{ORIGIN}/photos/{photo}/original.{extension}",
+                evidence=dict(candidate.evidence, download_variant="original"),
+            ), client)
         state = asset.state if asset.source_id == taxon.source_id else "duplicate_mapping"
         with db:
             db.execute("REPLACE INTO result VALUES (?, ?, ?, ?)", (photo, state, asset.pk, asset.reason))
