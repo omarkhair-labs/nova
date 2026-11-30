@@ -137,6 +137,7 @@ private fun PlantupiaAccountSelfServiceForms(
     var continueToPlant by rememberSaveable { mutableStateOf(false) }
     var returningToPlant by rememberSaveable { mutableStateOf(false) }
     var showIdentify by rememberSaveable { mutableStateOf(false) }
+    var identifyAvailable by remember(repository) { mutableStateOf<Boolean?>(null) }
     var spaceEnvironment by rememberSaveable { mutableStateOf("") }
     var spaceTemplate by rememberSaveable { mutableStateOf("") }
     var spaceName by rememberSaveable { mutableStateOf("") }
@@ -160,6 +161,12 @@ private fun PlantupiaAccountSelfServiceForms(
     }
     DisposableEffect(repository) {
         onDispose { latestPhoto.value?.let { ownedCaptureFile(context.cacheDir, it)?.delete() } }
+    }
+    LaunchedEffect(repository, enabled, plantOpen, showIdentify) {
+        if (!enabled || !plantOpen || !showIdentify) return@LaunchedEffect
+        val page = repository.speciesPage("", "")
+        if (repository.isCurrentSession()) identifyAvailable =
+            page is ApiResult.Success && page.value.photoIdentificationEnabled
     }
     LaunchedEffect(spaces, enabled) {
         // Restored selections must wait for the current authorized list. An
@@ -483,8 +490,12 @@ private fun PlantupiaAccountSelfServiceForms(
                     if (showIdentify) PlantupiaCreationPhotograph(plantPhoto, saving, { cameraOpen = true }) {
                         replacePhoto(null)
                     }
+                    if (showIdentify && identifyAvailable == false && writableSpaces.none { it.photoIdentificationEnabled }) {
+                        Text("Photo identification is unavailable. You can keep the photo and choose a species by name.",
+                            style = PlantupiaText.supporting)
+                    }
                     val whole = plantPhoto
-                    if (showIdentify && whole != null && writableSpaces.any { it.photoIdentificationEnabled }) {
+                    if (showIdentify && whole != null && (identifyAvailable == true || writableSpaces.any { it.photoIdentificationEnabled })) {
                         key(whole) {
                             PlantupiaPhotoIdentification(repository, whole) { key, name ->
                                 selectedSpeciesKey = key
