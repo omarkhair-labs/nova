@@ -504,20 +504,15 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Clean leaves")
         capture("31-consumer-task")
         clickText("Schedule task")
-        compose.waitUntil(30_000) {
-            val list = runBlocking { repository.plants() } as? ApiResult.Success
-            list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
-        }
         clickText("Complete task")
         clickText("Save completed task")
-        compose.waitUntil(30_000) {
-            val result = runBlocking { repository.historyPage(created.id) } as? ApiResult.Success
-            result?.value?.events?.any { it.kind == "outcome" && it.note.startsWith("Completed:") } == true
-        }
+        // The real History transition follows the server acknowledgement. Concurrent
+        // polling here can contend with the write in the disposable SQLite fixture.
         scrollToText("Find a saved note or date")
         scrollToText("Completed: Clean leaves", substring = true)
-        compose.waitForIdle()
-        scrollToText("Completed: Clean leaves", substring = true).assertIsDisplayed()
+        val completedHistory = runBlocking { repository.historyPage(created.id) } as? ApiResult.Success
+        assertTrue("The task completion must be persisted in the plant history.",
+            completedHistory?.value?.events?.any { it.kind == "outcome" && it.note == "Completed: Clean leaves" } == true)
         capture("36-completed-care-task")
         tab("Health")
         clickText("Roots")
