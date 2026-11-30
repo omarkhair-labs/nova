@@ -100,7 +100,7 @@ internal fun PlantupiaHealthRoute(
             PlantupiaActionRow(
                 icon = NovaIconAsset.Search,
                 title = if (identify) "Close photo identification" else "Identify plant",
-                detail = if (identify) null else "Compare two views of the same plant",
+                detail = if (identify) null else "Photograph the whole plant and a closer detail",
                 onClick = { identify = !identify; if (!identify) whole = null },
             )
             if (identify) {
@@ -108,7 +108,10 @@ internal fun PlantupiaHealthRoute(
                 when {
                     failure != null -> {
                         Text(failure, style = PlantupiaText.supporting)
-                        TextButton(onClick = { retryAvailability++ }) { Text("Try again") }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { retryAvailability++ }) { Text("Try again") }
+                            TextButton(onClick = onBrowseLibrary) { Text("Browse the botanical library") }
+                        }
                     }
                     identificationAvailable == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     identificationAvailable == false -> {
@@ -145,11 +148,12 @@ internal fun PlantupiaHealthRoute(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("", "Leaves", "Stems", "Flowers", "Roots", "Soil").forEach { label ->
                     FilterChip(selected = part == label, onClick = { part = label; selectedIssue = "" },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage),
                         label = { Text(label.ifBlank { "All" }) })
                 }
             }
             plantHealthReferences.filter { part.isBlank() || part in it.parts }.forEach { issue ->
-                HealthIssueRow(issue) {
+                HealthIssueRow(issue, expanded = selectedIssue == issue.name) {
                     selectedIssue = if (selectedIssue == issue.name) "" else issue.name
                 }
                 if (selectedIssue == issue.name) {
@@ -173,13 +177,14 @@ internal fun PlantupiaHealthRoute(
 }
 
 @Composable
-private fun HealthIssueRow(issue: PlantHealthReference, onClick: () -> Unit) {
+private fun HealthIssueRow(issue: PlantHealthReference, expanded: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-        color = PlantupiaColors.cream,
+        color = if (expanded) PlantupiaColors.softSage else PlantupiaColors.cream,
+        shape = PlantupiaShapes.inset,
     ) {
         Row(
-            Modifier.padding(vertical = 5.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -196,7 +201,7 @@ private fun HealthIssueRow(issue: PlantHealthReference, onClick: () -> Unit) {
                 Text(issue.name, style = PlantupiaText.itemTitle)
                 Text(issue.sign, style = PlantupiaText.supporting)
             }
-            Text("›", style = PlantupiaText.itemTitle)
+            Text(if (expanded) "−" else "+", style = PlantupiaText.itemTitle)
         }
     }
     HorizontalDivider(color = PlantupiaColors.border)

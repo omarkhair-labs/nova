@@ -1,6 +1,12 @@
 package com.nova.app.feature.plants
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import android.util.Log
 import android.os.SystemClock
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -10,6 +16,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.memory.MemoryCache
 import com.nova.app.MainActivity
 import com.nova.app.core.auth.NovaSessionStore
 import com.nova.app.core.messaging.NovaMessagingRepository
@@ -18,6 +27,7 @@ import com.nova.app.core.network.NovaApiClient
 import com.nova.app.feature.auth.data.remote.AuthRemoteDataSource
 import com.nova.app.feature.plants.data.PlantupiaRepository
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -30,8 +40,7 @@ import org.junit.Test
 
 /**
  * Navigation through the real app against the guarded disposable seed.
- * The field journey adds a reported room to the seven-plant fixture. No claim,
- * order, care record, publication or account is created by these tests.
+ * Consumer writes and photographs live only in this disposable backend.
  */
 class PlantupiaCoreRootsInstrumentedTest {
     @get:Rule val compose = createEmptyComposeRule()
@@ -39,6 +48,7 @@ class PlantupiaCoreRootsInstrumentedTest {
     private val context get() = instrumentation.targetContext
     private lateinit var fixture: JSONObject
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var activeJourneyVideo: String? = null
 
     @Before fun requireDisposableLocalFixture() {
         val origin = URI(NovaMessagingRepository.PRODUCTION_API_URL)
@@ -72,6 +82,7 @@ class PlantupiaCoreRootsInstrumentedTest {
     }
 
     @After fun closeOwnedSession() {
+        stopJourneyVideo()
         scenario?.close()
         scenario = null
         if (::fixture.isInitialized) NovaSessionStore(context).logout()
@@ -185,6 +196,7 @@ class PlantupiaCoreRootsInstrumentedTest {
         assertTrue("The original synthetic space must be accessible to its owner.", ownSpace != null)
 
         awaitText("No check-ins due")
+        startJourneyVideo("03-collection-space-care")
         capture("15-owner-today")
         compose.onNodeWithText("Enter this place").assertDoesNotExist()
         compose.onNodeWithText("Living Atlas", substring = true).assertDoesNotExist()
@@ -383,11 +395,13 @@ class PlantupiaCoreRootsInstrumentedTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
 
         awaitText("A place for what grows")
+        startJourneyVideo("01-onboarding-library-and-add-plant")
         capture("26-consumer-onboarding")
         clickText("Continue")
         scenario!!.recreate()
         awaitText("Where do you grow?")
         clickText("Indoors")
+        capture("26a-consumer-preferences")
         clickText("Use approximate location")
         dismissLocationPermission()
         awaitText("Enter a city or area below, or continue without a location.")
@@ -450,16 +464,56 @@ class PlantupiaCoreRootsInstrumentedTest {
         clickText("Add plant")
         awaitText("Overview")
         awaitText("QA Monstera")
+        startJourneyVideo("02-private-photos-care-and-health")
+
+        val created = (runBlocking { repository.plants() } as ApiResult.Success).value.single()
+        val image = File.createTempFile("qa-private-event-", ".jpg", context.cacheDir)
+        try {
+            val bitmap = Bitmap.createBitmap(540, 540, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(226, 234, 218))
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(33, 75, 55); textSize = 34f }
+            canvas.drawOval(92f, 95f, 445f, 350f, paint)
+            canvas.drawText("QA PHOTO FIXTURE", 105f, 428f, paint)
+            image.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+            bitmap.recycle()
+            val result = runBlocking {
+                repository.recordWithPhoto(created.id, "observation", "QA private photo", Uri.fromFile(image))
+            }
+            assertTrue("The disposable backend must save the private photograph.", result is ApiResult.Success)
+            runBlocking { repository.confirmSubmission(created.id, "event", (result as ApiResult.Success).value) }
+        } finally {
+            image.delete()
+        }
+        val history = runBlocking { repository.historyPage(created.id) } as ApiResult.Success
+        val photo = history.value.events.single { it.note == "QA private photo" }
+        loadLoopbackPhoto(photo.photoUrl)
+        clickText("← Back to space")
+        clickDescription("Open plant: QA Monstera")
+        clickText("History →")
+        clickText("Photos")
+        scrollToText("Private photo history")
+        val portrait = awaitNode(hasTestTag("plantupia-history-photo-${photo.id}") and hasClickAction())
+        portrait.performScrollTo().assertIsDisplayed()
+        capture("35-private-photo-history")
+        portrait.performClick()
+        pressBack()
 
         clickText("Create")
         clickText("Create care task")
         clickText("Clean leaves")
         capture("31-consumer-task")
         clickText("Schedule task")
-        compose.waitUntil(30_000) {
-            val list = runBlocking { repository.plants() } as? ApiResult.Success
-            list?.value?.singleOrNull()?.nextFollowUpOn?.isNotBlank() == true
-        }
+        clickText("Complete task")
+        clickText("Save completed task")
+        // The real History transition follows the server acknowledgement. Concurrent
+        // polling here can contend with the write in the disposable SQLite fixture.
+        scrollToText("Find a saved note or date")
+        scrollToText("Completed: Clean leaves", substring = true)
+        val completedHistory = runBlocking { repository.historyPage(created.id) } as? ApiResult.Success
+        assertTrue("The task completion must be persisted in the plant history.",
+            completedHistory?.value?.events?.any { it.kind == "outcome" && it.note == "Completed: Clean leaves" } == true)
+        capture("36-completed-care-task")
         tab("Health")
         clickText("Roots")
         clickText("Possible root rot")
@@ -487,6 +541,43 @@ class PlantupiaCoreRootsInstrumentedTest {
         scrollToText("Balcony").assertIsDisplayed()
         capture("34-consumer-draft-restored")
         clickText("Cancel")
+        stopJourneyVideo()
+    }
+
+    private fun loadLoopbackPhoto(photoUrl: String) {
+        val imageUri = URI(photoUrl)
+        val apiUri = URI(NovaMessagingRepository.PRODUCTION_API_URL)
+        require(imageUri.scheme == apiUri.scheme && imageUri.authority == apiUri.authority &&
+            imageUri.userInfo == null && imageUri.path.startsWith("/media/")) {
+            "The disposable QA photograph must come from its own loopback backend."
+        }
+
+        val connection = imageUri.toURL().openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        val photograph = try {
+            check(connection.responseCode == 200 && connection.contentType.startsWith("image/"))
+            checkNotNull(connection.inputStream.use(BitmapFactory::decodeStream))
+        } finally {
+            connection.disconnect()
+        }
+        // The runner has no active default network. Coil may otherwise try only its
+        // cache; seed that cache with the actual image retrieved from the local app.
+        val cache = checkNotNull(SingletonImageLoader.get(context).memoryCache)
+        cache[MemoryCache.Key(photoUrl)] = MemoryCache.Value(photograph.asImage())
+    }
+
+    private fun startJourneyVideo(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("plantupiaRecord") != "true") return
+        stopJourneyVideo()
+        Log.i("PlantupiaJourney", "begin $name")
+        activeJourneyVideo = name
+    }
+
+    private fun stopJourneyVideo() {
+        activeJourneyVideo?.let { Log.i("PlantupiaJourney", "end $it") }
+        activeJourneyVideo = null
     }
 
     private fun dismissLocationPermission() {

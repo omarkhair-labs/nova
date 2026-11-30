@@ -11,6 +11,7 @@ internal data class PlantupiaPlantDestination(
     val plantId: String,
     val chapter: PlantupiaDetailChapter? = null,
     val recordedDay: java.time.LocalDate? = null,
+    val showHistoryPhotos: Boolean = false,
 )
 
 /** IDs are navigation hints only. Plants resolves them against its authenticated inventory. */

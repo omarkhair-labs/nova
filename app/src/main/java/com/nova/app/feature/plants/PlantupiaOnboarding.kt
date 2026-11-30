@@ -7,6 +7,7 @@ import android.location.Geocoder
 import android.location.LocationManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +59,8 @@ internal fun PlantupiaOnboarding(
     var locality by remember { mutableStateOf(store.locality) }
     var feedback by remember { mutableStateOf("") }
     var readingLocation by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(step) { scroll.scrollTo(0) }
 
     fun selectStep(value: Int) {
         step = value
@@ -87,7 +91,7 @@ internal fun PlantupiaOnboarding(
         Surface(Modifier.fillMaxSize(), color = PlantupiaColors.cream, contentColor = PlantupiaColors.forestText) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 14.dp),
+                    .verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(15.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -95,6 +99,12 @@ internal fun PlantupiaOnboarding(
                     else Spacer(Modifier.weight(1f))
                     TextButton(onClick = { onFinish(null) }) { Text("Skip setup") }
                 }
+                LinearProgressIndicator(
+                    progress = { (step + 1) / 3f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = PlantupiaColors.forest,
+                    trackColor = PlantupiaColors.softSage,
+                )
                 when (step) {
                     0 -> {
                         PlantupiaArrivalArtwork(light = true)
@@ -108,16 +118,14 @@ internal fun PlantupiaOnboarding(
                             settings = if (id in settings) settings - id else settings + id
                             store.settings = settings
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf(Triple("indoor", "Indoors", R.drawable.plantupia_artlab_window_micro),
-                                Triple("outdoor", "Outdoors", R.drawable.plantupia_artlab_courtyard_micro)).forEach { (id, label, art) ->
-                                SpaceOption(label, id in settings, Modifier.weight(1f), artwork = art, multiple = true) {
-                                    togglePreference(id)
-                                }
+                        PlantupiaPlaceOptionGrid(PlantupiaEnvironment.entries) { environment, modifier, stacked ->
+                            SpaceOption("${environment.label}s", environment.key in settings, modifier,
+                                artwork = environment.artwork, multiple = true, horizontalArtwork = stacked) {
+                                togglePreference(environment.key)
                             }
                         }
                         SpaceOption("In a garden", "edible" in settings, Modifier.fillMaxWidth(),
-                            icon = NovaIconAsset.Plants, multiple = true) { togglePreference("edible") }
+                            icon = R.drawable.plantupia_place_garden, multiple = true) { togglePreference("edible") }
                         HorizontalDivider(color = PlantupiaColors.border)
                         Text("Your area", style = PlantupiaText.editorialHeading)
                         Text("Plantupia can fill in a city or area when you create a space. You can change it on the space form.", style = PlantupiaText.body)
@@ -137,6 +145,7 @@ internal fun PlantupiaOnboarding(
                         if (feedback.isNotBlank()) Text(feedback, style = PlantupiaText.supporting)
                     }
                     else -> {
+                        Image(painterResource(R.drawable.plantupia_place_first_plant), null, Modifier.size(120.dp, 88.dp))
                         Text("Start with one plant", style = PlantupiaText.display, modifier = Modifier.semantics { heading() })
                         PlantupiaActionRow(NovaIconAsset.Plants, "Add my first plant", { onFinish(PlantupiaCreateMode.ADD_PLANT) },
                             accent = true)

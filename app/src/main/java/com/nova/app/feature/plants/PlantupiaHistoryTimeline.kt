@@ -55,11 +55,11 @@ internal fun groupPlantupiaHistory(events: List<PlantupiaCareEvent>): List<Plant
  */
 internal enum class PlantupiaHistoryFilter(val label: String) {
     ALL("All"),
+    PHOTOS("Photos"),
     CARE("Care"),
     OBSERVATIONS("Notes"),
     CONCERNS("Concerns"),
     OUTCOMES("Outcomes"),
-    PHOTOS("Photos"),
 }
 
 internal fun filteredPlantupiaHistory(

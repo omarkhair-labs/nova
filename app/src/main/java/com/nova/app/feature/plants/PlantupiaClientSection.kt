@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -22,6 +23,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -60,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -121,6 +125,7 @@ fun PlantupiaClientSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlantupiaAccountClientSection(
     accountId: Long,
@@ -184,7 +189,7 @@ private fun PlantupiaAccountClientSection(
     var pendingArchiveAction by remember { mutableStateOf<Boolean?>(null) }
     var visiblePlantCount by remember { mutableStateOf(8) }
     var events by remember { mutableStateOf<List<PlantupiaCareEvent>>(emptyList()) }
-    var historyFilter by remember(currentPlantId) { mutableStateOf(PlantupiaHistoryFilter.ALL) }
+    var historyFilter by remember(accountId) { mutableStateOf(PlantupiaHistoryFilter.ALL) }
     var historyQuery by remember(currentPlantId, repository) { mutableStateOf("") }
     var pendingState by remember { mutableStateOf<PlantupiaPendingCheckInsState>(PlantupiaPendingCheckInsState.Loading) }
     val pendingFollowUps = (pendingState as? PlantupiaPendingCheckInsState.Loaded)?.events.orEmpty()
@@ -298,6 +303,10 @@ private fun PlantupiaAccountClientSection(
             selectedDetailChapter = destination.chapter.name
             selectedHistoryDay = destination.recordedDay?.toString()
             showFullHistory = destination.chapter == PlantupiaDetailChapter.HISTORY
+            if (destination.showHistoryPhotos) {
+                historyFilter = PlantupiaHistoryFilter.PHOTOS
+                historyQuery = ""
+            }
             return
         }
         if (currentPlantId != null && (note.isNotBlank() || carePhotoUri != null || selectedCareAction != null)) {
@@ -327,6 +336,8 @@ private fun PlantupiaAccountClientSection(
         taskError = null
         selectedHistoryDay = destination?.recordedDay?.toString()
         showFullHistory = destination?.chapter == PlantupiaDetailChapter.HISTORY
+        historyFilter = if (destination?.showHistoryPhotos == true) PlantupiaHistoryFilter.PHOTOS
+                        else PlantupiaHistoryFilter.ALL
         selectedDetailChapter = (destination?.chapter ?: plantupiaOpeningChapter(
             observationIntent = openDetailMode == PlantupiaCreateMode.OBSERVATION || showTaskEditor,
         )).name
@@ -761,9 +772,16 @@ private fun PlantupiaAccountClientSection(
             }
             if (collectionView == "Photos" && !loading && error == null) {
                 val withPhoto = plants.filter { it.active && it.coverPhoto.isNotBlank() }
-                if (withPhoto.isEmpty()) Text("Plant cover photos appear here after you add them.", style = PlantupiaText.body)
+                Text("Plant photographs", style = PlantupiaText.editorialHeading, modifier = Modifier.semantics { heading() })
+                if (withPhoto.isEmpty()) Text("Photos you add to your plants appear here.", style = PlantupiaText.body)
                 withPhoto.take(photoLimit).forEach { plant ->
-                    PlantupiaPlantInventoryCard(plant, "", { scope.launch { openPlant(plant) } }, portrait = true)
+                    PlantupiaPlantInventoryCard(plant, "", {
+                        scope.launch {
+                            openPlant(plant, PlantupiaPlantDestination(
+                                accountId, plant.id, PlantupiaDetailChapter.HISTORY, showHistoryPhotos = true,
+                            ))
+                        }
+                    }, portrait = true)
                 }
                 if (withPhoto.size > photoLimit) TextButton(onClick = { photoLimit += 8 }) { Text("Load more photos") }
             }
@@ -799,6 +817,11 @@ private fun PlantupiaAccountClientSection(
                         if (featured.location.isNotBlank()) Text(featured.location, style = PlantupiaText.body)
                         Text(if (focusedPlants.size == 1) "1 active plant" else "${focusedPlants.size} active plants",
                             style = PlantupiaText.supporting)
+                        val environment = PlantupiaEnvironment.entries.firstOrNull { it.key == featured.environment }
+                        if (heroPhoto.isBlank() && environment != null) {
+                            Image(painterResource(environment.artwork), null, modifier = Modifier.fillMaxWidth()
+                                .height(118.dp).clip(PlantupiaShapes.inset), contentScale = ContentScale.Crop)
+                        }
                         if (heroPhoto.isNotBlank()) {
                             PlantupiaEvidencePhoto(
                                 photoUrl = heroPhoto, photoDescription = "Uploaded photo of " + heroPlant?.name.orEmpty(),
@@ -1659,7 +1682,7 @@ private fun PlantupiaAccountClientSection(
                     selectedPlant, repository,
                     onRecorded = { scope.launch { reloadPlantRecords(selectedPlant.id) } },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { showAssistant = true }) {
                         Text("Ask Plantupia AI", color = deepGreen)
                     }
@@ -2229,6 +2252,10 @@ private fun PlantupiaAccountClientSection(
                                             followUpTarget = null
                                             followUpResult = ""
                                             reloadPlantRecords(selectedPlant.id)
+                                            selectedHistoryDay = null
+                                            historyFilter = PlantupiaHistoryFilter.ALL
+                                            historyQuery = ""
+                                            detailJump = null
                                             selectedDetailChapter = PlantupiaDetailChapter.HISTORY.name
                                             showFullHistory = true
                                         }
@@ -2239,7 +2266,13 @@ private fun PlantupiaAccountClientSection(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = deepGreen),
-                    ) { Text(if (saving) "Saving outcome…" else "Save outcome and close check-in", color = white) }
+                    ) {
+                        Text(when {
+                            saving -> "Saving outcome…"
+                            completingTask -> "Save completed task"
+                            else -> "Save outcome and close check-in"
+                        }, color = white)
+                    }
                 }
             }
             } // actual next-check actions belong to the Care chapter
@@ -2375,23 +2408,7 @@ private fun PlantupiaAccountClientSection(
                 )
                 Text("Searches records loaded for this plant, including linked outcomes.",
                     style = PlantupiaText.supporting)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PlantupiaHistoryFilter.entries.size) { index ->
-                        val filter = PlantupiaHistoryFilter.entries[index]
-                        OutlinedButton(
-                            onClick = { historyFilter = filter },
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp, if (historyFilter == filter) deepGreen else sage,
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (historyFilter == filter) deepGreen else white,
-                                contentColor = if (historyFilter == filter) white else deepGreen,
-                            ),
-                        ) {
-                            Text(filter.label, fontSize = 12.sp)
-                        }
-                    }
-                }
+                PlantupiaHistoryFilters(historyFilter) { historyFilter = it }
             }
             val visibleHistory = if (historyReady) {
                 val matching = filteredPlantupiaHistory(
@@ -2410,18 +2427,24 @@ private fun PlantupiaAccountClientSection(
                     color = muted, fontSize = 12.sp, lineHeight = 19.sp,
                 )
             }
-            visibleHistory.forEach { moment ->
-                PlantupiaHistoryEventCard(
-                    event = moment.event,
-                    title = eventLabel(moment.event.kind),
-                    evidenceLabel = evidenceLabel(moment.event.evidence),
-                    linkedOutcomes = moment.outcomes,
-                    onPhotoClick = {
-                        if (moment.event.photoUrl.isNotBlank()) {
-                            photoToView = moment.event.photoUrl to selectedPlant.name
-                        }
-                    },
-                )
+            if (showFullHistory && historyFilter == PlantupiaHistoryFilter.PHOTOS && visibleHistory.isNotEmpty()) {
+                PlantupiaPhotoHistoryGallery(visibleHistory.map { it.event }, selectedPlant.name) { url ->
+                    photoToView = url to selectedPlant.name
+                }
+            } else {
+                visibleHistory.forEach { moment ->
+                    PlantupiaHistoryEventCard(
+                        event = moment.event,
+                        title = eventLabel(moment.event.kind),
+                        evidenceLabel = evidenceLabel(moment.event.evidence),
+                        linkedOutcomes = moment.outcomes,
+                        onPhotoClick = {
+                            if (moment.event.photoUrl.isNotBlank()) {
+                                photoToView = moment.event.photoUrl to selectedPlant.name
+                            }
+                        },
+                    )
+                }
             }
             if (showFullHistory && historyReady && nextHistoryOffset != null) {
                 OutlinedButton(
@@ -2625,5 +2648,24 @@ private fun PlantupiaPanel(content: @Composable ColumnScope.() -> Unit) {
             verticalArrangement = Arrangement.spacedBy(9.dp),
             content = content,
         )
+    }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlantupiaHistoryFilters(
+    selected: PlantupiaHistoryFilter,
+    onSelect: (PlantupiaHistoryFilter) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlantupiaHistoryFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = selected == filter,
+                onClick = { onSelect(filter) },
+                label = { Text(filter.label) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = PlantupiaColors.softSage),
+            )
+        }
     }
 }

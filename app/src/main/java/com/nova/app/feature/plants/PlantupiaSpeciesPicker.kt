@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -25,12 +27,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nova.app.core.network.ApiResult
 import com.nova.app.feature.plants.data.PlantupiaLibrarySpecies
 import com.nova.app.feature.plants.data.PlantupiaRepository
+import com.nova.app.ui.icons.NovaIcon
+import com.nova.app.ui.icons.NovaIconAsset
 import kotlinx.coroutines.delay
 
 private val forest = Color(0xFF123B2E)
@@ -52,6 +58,7 @@ internal fun PlantupiaSpeciesPicker(
     onUnknown: () -> Unit,
     onBrowse: () -> Unit,
 ) {
+    val focus = LocalFocusManager.current
     var query by remember(repository) { mutableStateOf("") }
     var species by remember(repository) { mutableStateOf<List<PlantupiaLibrarySpecies>>(emptyList()) }
     var busy by remember(repository) { mutableStateOf(false) }
@@ -107,6 +114,10 @@ internal fun PlantupiaSpeciesPicker(
                 onValueChange = { query = it.take(80) },
                 label = { Text("Search plant names") },
                 singleLine = true,
+                shape = PlantupiaShapes.inset,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                leadingIcon = { NovaIcon(NovaIconAsset.Search, null, Modifier.size(20.dp), tint = forest) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -129,7 +140,7 @@ internal fun PlantupiaSpeciesPicker(
                     Column {
                         HorizontalDivider(color = PlantupiaColors.border)
                         Surface(
-                            onClick = { onSelected(item.key, item.scientificName) },
+                            onClick = { focus.clearFocus(); onSelected(item.key, item.scientificName) },
                             enabled = enabled,
                             color = Color.Transparent,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
@@ -139,10 +150,10 @@ internal fun PlantupiaSpeciesPicker(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                item.photo?.let { photo ->
-                                    Box(Modifier.size(52.dp).clip(PlantupiaShapes.inset)) {
-                                        PlantupiaBotanicalImage(photo, null, Modifier.matchParentSize(), thumbnail = true)
-                                    }
+                                Box(Modifier.size(52.dp).clip(PlantupiaShapes.inset), contentAlignment = Alignment.Center) {
+                                    val photo = item.photo
+                                    if (photo != null) PlantupiaBotanicalImage(photo, null, Modifier.matchParentSize(), thumbnail = true)
+                                    else NovaIcon(NovaIconAsset.Plants, null, Modifier.size(22.dp), tint = forest)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     val name = item.commonName.ifBlank { item.aliases.firstOrNull().orEmpty() }
@@ -161,7 +172,7 @@ internal fun PlantupiaSpeciesPicker(
                 if (species.size > 10) Text("More results available — narrow your search.",
                     color = quiet, fontSize = 12.sp)
             }
-            TextButton(enabled = enabled, onClick = onUnknown) {
+            TextButton(enabled = enabled, onClick = { focus.clearFocus(); onUnknown() }) {
                 Text("Add without a species", color = forest)
             }
         }

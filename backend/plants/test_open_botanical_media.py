@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from .botanical.media import CC_BY, recheck_license
 from .botanical.models import BotanicalMedia
-from .botanical.open_media import open_stage, report, stage_file
+from .botanical.open_media import open_data_download_size, open_stage, ranked_candidates, report, stage_file
 
 
 class OpenMediaTests(SimpleTestCase):
@@ -36,6 +36,27 @@ class OpenMediaTests(SimpleTestCase):
             observed.write_bytes(b"X" + (first + last)[1:])
             with self.assertRaisesMessage(ValueError, "checkpointed byte prefix changed"):
                 stage_file(db, "observations", observed, "pinned", False, {"41", "42"})
+
+    def test_terminal_candidate_does_not_consume_the_species_photo_quota(self):
+        with TemporaryDirectory() as directory:
+            db = open_stage(Path(directory) / "checkpoint.sqlite3", "wcvp-16", "2026-11-27")
+            self.addCleanup(db.close)
+            db.execute("CREATE TEMP TABLE priority (taxon INTEGER PRIMARY KEY)")
+            db.execute("INSERT INTO contributor VALUES (5, 'Fixture photographer')")
+            db.executemany("INSERT INTO candidate VALUES (?, ?, 5, 'jpg', 'cc0', ?, 700, 700, 4, 2026)", [
+                (11, "observation-one", 0), (12, "observation-two", 1), (13, "observation-three", 2),
+            ])
+            db.execute("INSERT INTO result VALUES (11, 'quarantine', 1, 'Duplicate image')")
+            self.assertEqual([row[0] for row in ranked_candidates(db, 10, 1)], [12])
+            db.execute("INSERT INTO result VALUES (12, 'qualified', 2, '')")
+            self.assertEqual(ranked_candidates(db, 10, 1), [])
+            self.assertEqual([row[0] for row in ranked_candidates(db, 10, 2)], [13])
+
+    def test_provider_size_keeps_enough_pixels_for_plantupia_photo(self):
+        self.assertEqual(open_data_download_size(2000, 1500), "large")
+        self.assertEqual(open_data_download_size(1500, 2000), "large")
+        self.assertEqual(open_data_download_size(2048, 950), "original")
+        self.assertEqual(open_data_download_size(820, 800), "original")
 
     def test_bulk_license_audit_checks_uuid_taxon_and_photo(self):
         observation = "0c1c48c9-3cea-4381-bf76-c7647ab0f520"

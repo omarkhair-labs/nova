@@ -262,12 +262,38 @@ run_pass() {
   adb_bounded logcat -c
   if ! kill -0 "$backend_pid" 2>/dev/null; then exit 1; fi
 
-  local instrument_status=0
+  local instrument_status=0 record=false video_pid='' recording_origin=''
+  local recording="/sdcard/Download/plantupia-core-roots-session.mp4"
+  if [[ "$label" == nominal-390dp ]]; then
+    record=true
+    adb_bounded shell rm -f "$recording"
+    recording_origin="$(adb_bounded shell date +%s.%N | tr -d '\r')"
+    adb shell screenrecord --size 544x1120 --bit-rate 2500000 --time-limit 180 "$recording" \
+      > "$directory/screenrecord.txt" 2>&1 &
+    video_pid=$!
+    sleep 1
+  fi
   timeout --signal=TERM --kill-after=10s 12m adb shell am instrument -w -r \
-    -e class "$test_class" -e plantupiaCapture true \
+    -e class "$test_class" -e plantupiaCapture true -e plantupiaRecord "$record" \
     -e botanicalLiveScientificName Monstera_deliciosa -e botanicalLiveSearch Philodendron_pertusum "$runner" \
     > "$qa_root/instrumentation-$label.txt" 2>&1 || instrument_status=$?
   sanitize "$qa_root/instrumentation-$label.txt" "$directory/instrumentation-redacted.txt"
+  if [[ "$record" == true ]]; then
+    adb_bounded shell pkill -2 -x screenrecord >/dev/null 2>&1 || true
+    wait "$video_pid" || true
+    local clips="$output/craft-evidence/journey-recordings"
+    mkdir -p "$clips"
+    adb_bounded logcat -d -v epoch -s PlantupiaJourney:I > "$directory/journey-markers.txt" 2>&1 || true
+    if adb_bounded pull "$recording" "$clips/native-session.mp4" > "$directory/pull-recording.txt" 2>&1 &&
+        test -s "$clips/native-session.mp4"; then
+      cp "$directory/journey-markers.txt" "$clips/journey-markers.txt"
+      printf '%s\n' "$recording_origin" > "$clips/recording-origin.txt"
+    else
+      rm -f "$clips/native-session.mp4"
+      echo "::warning::The emulator did not produce an Android screen recording."
+    fi
+    adb_bounded shell rm -f "$recording"
+  fi
   if [[ -e "$images" ]]; then
     echo "::error::Refusing stale screenshot evidence for $label." >&2
     exit 1
@@ -349,7 +375,9 @@ names = [
     "18-owner-plant-detail", "19-owner-plant-care", "20-owner-plant-history", "21-owner-plant-guide",
     "22-place-without-survey", "23-plain-private-history", "24-capture-permission", "25-calendar-visit-return",
     "26-consumer-onboarding", "27-consumer-library", "28-consumer-species", "29-consumer-space",
-    "30-consumer-plant", "31-consumer-task", "32-consumer-health",
+    "30-consumer-plant", "31-consumer-task", "32-consumer-health", "35-private-photo-history",
+    "26a-consumer-preferences", "33-consumer-inline-new-space", "34-consumer-draft-restored",
+    "36-completed-care-task",
 ]
 captures = []
 for name in names:
