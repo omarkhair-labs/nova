@@ -153,7 +153,6 @@ dependencies {
     testImplementation("org.json:json:20250517")
     testImplementation("org.mockito:mockito-core:5.23.0")
     androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

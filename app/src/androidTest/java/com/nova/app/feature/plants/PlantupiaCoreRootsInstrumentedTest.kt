@@ -31,7 +31,6 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -44,9 +43,7 @@ import org.junit.Test
  * Consumer writes and photographs live only in this disposable backend.
  */
 class PlantupiaCoreRootsInstrumentedTest {
-    // A real network response must not resume Compose on its dispatcher and
-    // create an Android window away from the UI thread during instrumentation.
-    @get:Rule val compose = createEmptyComposeRule(effectContext = StandardTestDispatcher())
+    @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private lateinit var fixture: JSONObject

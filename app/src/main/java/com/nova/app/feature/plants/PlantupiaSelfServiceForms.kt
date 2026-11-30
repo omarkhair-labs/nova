@@ -67,6 +67,7 @@ import com.nova.app.feature.plants.data.addPlantAccessExplanation
 import com.nova.app.feature.plants.data.chooseWritableSpaceId
 import com.nova.app.ui.icons.NovaIcon
 import com.nova.app.ui.icons.NovaIconAsset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private val ink = Color(0xFF123B2E)
@@ -410,7 +411,8 @@ private fun PlantupiaAccountSelfServiceForms(
                         val submittedEnvironment = spaceEnvironment
                         saving = true
                         error = null
-                        scope.launch {
+                        // This transition closes the space window and may open the saved plant draft.
+                        scope.launch(Dispatchers.Main.immediate) {
                             val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, submittedEnvironment)
                             if (!repository.isCurrentSession()) return@launch
                             when (result) {
@@ -611,7 +613,7 @@ private fun PlantupiaAccountSelfServiceForms(
                             val submittedPhoto = plantPhoto
                             saving = true
                             error = null
-                            scope.launch {
+                            scope.launch(Dispatchers.Main.immediate) {
                                 val result = repository.createPlant(
                                     targetSpace, submittedName, submittedSpecies, submittedPlacement, submittedPhoto,
                                     selectedSpeciesKey = submittedSpeciesKey,
