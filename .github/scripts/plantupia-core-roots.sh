@@ -284,53 +284,13 @@ run_pass() {
     local clips="$output/craft-evidence/journey-recordings"
     mkdir -p "$clips"
     adb_bounded logcat -d -v epoch -s PlantupiaJourney:I > "$directory/journey-markers.txt" 2>&1 || true
-    if adb_bounded pull "$recording" "$qa_root/native-session.mp4" > "$directory/pull-recording.txt" 2>&1; then
-      python3 - "$qa_root/native-session.mp4" "$directory/journey-markers.txt" "$clips" "$recording_origin" <<'PYVIDEO'
-import re
-import subprocess
-import sys
-from pathlib import Path
-
-source, markers, output = map(Path, sys.argv[1:4])
-try:
-    origin = float(sys.argv[4])
-except ValueError:
-    origin = float(sys.argv[4].split(".")[0])
-try:
-    info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
-                                    "default=noprint_wrappers=1:nokey=1", str(source)], text=True)
-    duration = float(info.strip())
-except (OSError, ValueError, subprocess.CalledProcessError):
-    print("::warning::The emulator did not produce a playable Android session.")
-    sys.exit(0)
-
-starts = {}
-clips = 0
-for line in markers.read_text().splitlines():
-    match = re.search(r"^\s*([0-9.]+).*PlantupiaJourney:\s+(begin|end) ([0-9]{2}-[a-z-]+)$", line)
-    if not match:
-        continue
-    instant, kind, name = match.groups()
-    offset = max(float(instant) - origin, 0)
-    if kind == "begin":
-        starts[name] = max(offset - 1.5, 0)
-    elif name in starts:
-        beginning = starts.pop(name)
-        end = min(offset + .3, duration)
-        if end <= beginning:
-            continue
-        destination = output / (name + ".mp4")
-        result = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", str(beginning),
-            "-i", str(source), "-t", str(end-beginning), "-an", "-c:v", "libx264",
-            "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", str(destination)],
-            timeout=90, check=False)
-        if result.returncode == 0:
-            clips += 1
-        else:
-            destination.unlink(missing_ok=True)
-if clips == 0:
-    (output / "native-session.mp4").write_bytes(source.read_bytes())
-PYVIDEO
+    if adb_bounded pull "$recording" "$clips/native-session.mp4" > "$directory/pull-recording.txt" 2>&1 &&
+        test -s "$clips/native-session.mp4"; then
+      cp "$directory/journey-markers.txt" "$clips/journey-markers.txt"
+      printf '%s\n' "$recording_origin" > "$clips/recording-origin.txt"
+    else
+      rm -f "$clips/native-session.mp4"
+      echo "::warning::The emulator did not produce an Android screen recording."
     fi
     adb_bounded shell rm -f "$recording"
   fi

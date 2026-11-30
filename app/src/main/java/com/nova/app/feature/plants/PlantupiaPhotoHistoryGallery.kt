@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,7 +27,7 @@ internal fun PlantupiaPhotoHistoryGallery(
                     PlantupiaEvidencePhoto(
                         photoUrl = event.photoUrl,
                         photoDescription = "$plantName · $observedOn",
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).testTag("plantupia-history-photo-${event.id}"),
                         compact = true,
                         onOpenPhoto = { onPhoto(event.photoUrl) },
                     )

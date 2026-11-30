@@ -1,6 +1,7 @@
 package com.nova.app.feature.plants
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -15,6 +16,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.memory.MemoryCache
 import com.nova.app.MainActivity
 import com.nova.app.core.auth.NovaSessionStore
 import com.nova.app.core.messaging.NovaMessagingRepository
@@ -23,6 +27,7 @@ import com.nova.app.core.network.NovaApiClient
 import com.nova.app.feature.auth.data.remote.AuthRemoteDataSource
 import com.nova.app.feature.plants.data.PlantupiaRepository
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -481,14 +486,19 @@ class PlantupiaCoreRootsInstrumentedTest {
         } finally {
             image.delete()
         }
+        val history = runBlocking { repository.historyPage(created.id) } as ApiResult.Success
+        val photo = history.value.events.single { it.note == "QA private photo" }
+        loadLoopbackPhoto(photo.photoUrl)
         clickText("← Back to space")
         clickDescription("Open plant: QA Monstera")
         clickText("History →")
         clickText("Photos")
         scrollToText("Private photo history")
-        awaitNode(hasContentDescription("QA Monstera · ", substring = true)
-            and hasClickAction()).performScrollTo().assertIsDisplayed()
+        val portrait = awaitNode(hasTestTag("plantupia-history-photo-${photo.id}") and hasClickAction())
+        portrait.performScrollTo().assertIsDisplayed()
         capture("35-private-photo-history")
+        portrait.performClick()
+        pressBack()
 
         clickText("Create")
         clickText("Create care task")
@@ -535,6 +545,30 @@ class PlantupiaCoreRootsInstrumentedTest {
         capture("34-consumer-draft-restored")
         clickText("Cancel")
         stopJourneyVideo()
+    }
+
+    private fun loadLoopbackPhoto(photoUrl: String) {
+        val imageUri = URI(photoUrl)
+        val apiUri = URI(NovaMessagingRepository.PRODUCTION_API_URL)
+        require(imageUri.scheme == apiUri.scheme && imageUri.authority == apiUri.authority &&
+            imageUri.userInfo == null && imageUri.path.startsWith("/media/")) {
+            "The disposable QA photograph must come from its own loopback backend."
+        }
+
+        val connection = imageUri.toURL().openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        val photograph = try {
+            check(connection.responseCode == 200 && connection.contentType.startsWith("image/"))
+            checkNotNull(connection.inputStream.use(BitmapFactory::decodeStream))
+        } finally {
+            connection.disconnect()
+        }
+        // The runner has no active default network. Coil may otherwise try only its
+        // cache; seed that cache with the actual image retrieved from the local app.
+        val cache = checkNotNull(SingletonImageLoader.get(context).memoryCache)
+        cache[MemoryCache.Key(photoUrl)] = MemoryCache.Value(photograph.asImage())
     }
 
     private fun startJourneyVideo(name: String) {
