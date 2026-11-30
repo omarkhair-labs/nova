@@ -105,10 +105,11 @@ class PlantupiaCreationDraftInstrumentedTest {
             }
         }
         compose.onNodeWithText("+ Add plant").performClick()
+        compose.onNodeWithText("Identify from a photo").performScrollTo().performClick()
         compose.onNodeWithText("Add plant photo").performScrollTo().performClick()
         compose.onNodeWithText("Choose existing photo").assertExists()
         androidx.test.espresso.Espresso.pressBack()
-        compose.onNodeWithText("I don't know the type — add my plant anyway")
+        compose.onNodeWithText("Add without a species")
             .performScrollTo().performClick()
         compose.onNodeWithText("Plant name *").performScrollTo().performTextInput("FICTIONAL QA fern")
         compose.runOnIdle { ready.value = false }

@@ -26,9 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -64,6 +65,8 @@ import com.nova.app.feature.plants.data.PlantupiaRepository
 import com.nova.app.feature.plants.data.PlantupiaSpace
 import com.nova.app.feature.plants.data.addPlantAccessExplanation
 import com.nova.app.feature.plants.data.chooseWritableSpaceId
+import com.nova.app.ui.icons.NovaIcon
+import com.nova.app.ui.icons.NovaIconAsset
 import kotlinx.coroutines.launch
 
 private val ink = Color(0xFF123B2E)
@@ -100,7 +103,6 @@ fun PlantupiaSelfServiceForms(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlantupiaAccountSelfServiceForms(
     spaces: List<PlantupiaSpace>,
@@ -133,6 +135,9 @@ private fun PlantupiaAccountSelfServiceForms(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var continueToPlant by rememberSaveable { mutableStateOf(false) }
+    var returningToPlant by rememberSaveable { mutableStateOf(false) }
+    var showIdentify by rememberSaveable { mutableStateOf(false) }
+    var identifyAvailable by remember(repository) { mutableStateOf<Boolean?>(null) }
     var spaceEnvironment by rememberSaveable { mutableStateOf("") }
     var spaceTemplate by rememberSaveable { mutableStateOf("") }
     var spaceName by rememberSaveable { mutableStateOf("") }
@@ -156,6 +161,12 @@ private fun PlantupiaAccountSelfServiceForms(
     }
     DisposableEffect(repository) {
         onDispose { latestPhoto.value?.let { ownedCaptureFile(context.cacheDir, it)?.delete() } }
+    }
+    LaunchedEffect(repository, enabled, plantOpen, showIdentify) {
+        if (!enabled || !plantOpen || !showIdentify) return@LaunchedEffect
+        val page = repository.speciesPage("", "")
+        if (repository.isCurrentSession()) identifyAvailable =
+            page is ApiResult.Success && page.value.photoIdentificationEnabled
     }
     LaunchedEffect(spaces, enabled) {
         // Restored selections must wait for the current authorized list. An
@@ -187,10 +198,13 @@ private fun PlantupiaAccountSelfServiceForms(
                 unknownPlantType = false
                 plantChapter = 1
             }
-            when (creationRequest.creationForm(
+            val form = if (creationRequest == PlantupiaCreateMode.ADD_PLANT && reference == null && spaces.isEmpty()) {
+                PlantupiaCreationForm.PLANT
+            } else creationRequest.creationForm(
                 hasSpaces = writableSpaces.isNotEmpty(),
                 hasVisibleSpaces = spaces.isNotEmpty(),
-            )) {
+            )
+            when (form) {
                 PlantupiaCreationForm.SPACE -> {
                     continueToPlant = creationRequest == PlantupiaCreateMode.ADD_PLANT
                     spaceOpen = true
@@ -300,6 +314,11 @@ private fun PlantupiaAccountSelfServiceForms(
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text("Refresh access", color = ink) }
+                        TextButton(onClick = {
+                            accessNotice = false
+                            continueToPlant = true
+                            spaceOpen = true
+                        }) { Text("Create my own space", color = ink) }
                     }
                 }
             }
@@ -311,39 +330,57 @@ private fun PlantupiaAccountSelfServiceForms(
                 step = spaceChapter,
                 totalSteps = 2,
                 title = if (spaceChapter == 0) "Add space" else "Space details",
-                description = if (spaceChapter == 0)
-                    "Choose a familiar space or give it your own name."
-                else "Location and notes are optional.",
-                artwork = R.drawable.plantupia_artlab_window.takeIf { spaceChapter == 0 },
+                description = if (spaceChapter == 0) "Where will your plants grow?" else "Location and notes are optional.",
+                artwork = null,
                 busy = saving,
-                onClose = { spaceOpen = false; error = null; spaceChapter = 0 },
+                onClose = {
+                    spaceOpen = false
+                    plantOpen = returningToPlant
+                    returningToPlant = false
+                    continueToPlant = false
+                    error = null
+                    spaceChapter = 0
+                },
                 onBack = if (spaceChapter > 0) ({ spaceChapter--; error = null }) else null,
             ) {
                 if (spaceChapter == 0) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("indoor" to "Indoor", "outdoor" to "Outdoor").forEach { (value, label) ->
-                            FilterChip(
-                                selected = spaceEnvironment == value,
-                                onClick = { spaceEnvironment = value; spaceTemplate = "" },
-                                label = { Text(label) },
-                            )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(
+                            Triple("indoor", "Indoor", R.drawable.plantupia_artlab_window_micro),
+                            Triple("outdoor", "Outdoor", R.drawable.plantupia_artlab_courtyard_micro),
+                        ).forEach { (value, label, artwork) ->
+                            SpaceOption(label, spaceEnvironment == value, Modifier.weight(1f), artwork = artwork) {
+                                if (spaceEnvironment != value) {
+                                    if (spaceName == spaceTemplate) spaceName = ""
+                                    spaceEnvironment = value
+                                    spaceTemplate = ""
+                                }
+                            }
                         }
                     }
                     val templates = when (spaceEnvironment) {
-                        "indoor" -> listOf("Living room", "Bedroom", "Kitchen", "Office", "Bathroom", "Hallway")
-                        "outdoor" -> listOf("Balcony", "Terrace", "Rooftop", "Garden", "Backyard", "Vegetable bed", "Flower bed")
+                        "indoor" -> listOf("Living room" to NovaIconAsset.Home, "Bedroom" to NovaIconAsset.Moon,
+                            "Kitchen" to NovaIconAsset.Today, "Bathroom" to NovaIconAsset.Room,
+                            "Office" to NovaIconAsset.Edit, "Hallway" to NovaIconAsset.Location)
+                        "outdoor" -> listOf("Balcony" to NovaIconAsset.Home, "Terrace" to NovaIconAsset.Location,
+                            "Garden" to NovaIconAsset.Plants, "Rooftop" to NovaIconAsset.Today,
+                            "Backyard" to NovaIconAsset.Room, "Vegetable bed" to NovaIconAsset.Plants,
+                            "Flower bed" to NovaIconAsset.Plants)
                         else -> emptyList()
                     }
-                    if (templates.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        (templates + "Custom").forEach { template ->
-                            FilterChip(
-                                selected = spaceTemplate == template,
-                                onClick = {
-                                    spaceTemplate = template
-                                    spaceName = if (template == "Custom") "" else template
-                                },
-                                label = { Text(template) },
-                            )
+                    if (templates.isNotEmpty()) {
+                        (templates + ("Custom" to NovaIconAsset.Create)).chunked(2).forEach { group ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                group.forEach { (label, icon) ->
+                                    SpaceOption(label, spaceTemplate == label, Modifier.weight(1f), icon = icon) {
+                                        if (spaceTemplate != label) {
+                                            spaceTemplate = label
+                                            spaceName = if (label == "Custom") "" else label
+                                        }
+                                    }
+                                }
+                                if (group.size == 1) Box(Modifier.weight(1f))
+                            }
                         }
                     }
                     OutlinedTextField(
@@ -366,49 +403,57 @@ private fun PlantupiaAccountSelfServiceForms(
                     )
                     OutlinedTextField(
                         value = spaceDescription, onValueChange = { spaceDescription = it.take(1000) },
-                        label = { Text("About this space (optional)") },
+                        label = { Text("Light or care notes (optional)") },
                         modifier = Modifier.fillMaxWidth(), enabled = !saving,
                     )
+                    val saveSpace: (Boolean) -> Unit = { addPlant ->
+                        val submittedName = spaceName
+                        val submittedDescription = spaceDescription
+                        val submittedLocation = spaceLocation
+                        val submittedEnvironment = spaceEnvironment
+                        saving = true
+                        error = null
+                        scope.launch {
+                            val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, submittedEnvironment)
+                            if (!repository.isCurrentSession()) return@launch
+                            when (result) {
+                                is ApiResult.Failure -> error = result.message
+                                is ApiResult.Success -> {
+                                    selectedSpaceId = result.value
+                                    justCreatedSpace = result.value to submittedName.trim()
+                                    spaceOpen = false
+                                    plantOpen = addPlant
+                                    spaceChapter = 0
+                                    if (addPlant) plantChapter = if (signatureTypeChosen(selectedSpeciesKey, unknownPlantType)) 1 else 0
+                                    returningToPlant = false
+                                    continueToPlant = false
+                                    spaceEnvironment = ""
+                                    spaceTemplate = ""
+                                    spaceName = ""
+                                    spaceLocation = ""
+                                    spaceDescription = ""
+                                    onSpaceCreated(result.value)
+                                    onCreated()
+                                }
+                            }
+                            saving = false
+                        }
+                    }
                     Button(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         enabled = !saving && spaceName.isNotBlank(),
-                        onClick = {
-                            val submittedName = spaceName
-                            val submittedDescription = spaceDescription
-                            val submittedLocation = spaceLocation
-                            saving = true
-                            error = null
-                            scope.launch {
-                                val result = repository.createSpace(submittedName, submittedDescription, submittedLocation, spaceEnvironment)
-                                if (!repository.isCurrentSession()) return@launch
-                                when (result) {
-                                    is ApiResult.Failure -> error = result.message
-                                    is ApiResult.Success -> {
-                                        selectedSpaceId = result.value
-                                        justCreatedSpace = result.value to submittedName.trim()
-                                        spaceOpen = false
-                                        plantOpen = continueToPlant
-                                        spaceChapter = 0
-                                        if (selectedSpeciesKey == null) plantChapter = 0
-                                        continueToPlant = false
-                                        spaceEnvironment = ""
-                                        spaceTemplate = ""
-                                        spaceName = ""
-                                        spaceLocation = ""
-                                        spaceDescription = ""
-                                        onSpaceCreated(result.value)
-                                        onCreated()
-                                    }
-                                }
-                                saving = false
-                            }
-                        },
+                        onClick = { saveSpace(continueToPlant) },
                         colors = ButtonDefaults.buttonColors(containerColor = ink),
                     ) { Text(when {
                         saving -> "Saving…"
                         continueToPlant -> "Create space & continue"
                         else -> "Create space"
                     }) }
+                    if (!continueToPlant) TextButton(
+                        enabled = !saving && spaceName.isNotBlank(),
+                        onClick = { saveSpace(true) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Create space and add a plant", color = ink) }
                 }
                 error?.let { Text(it, color = Color(0xFF9A4A31), fontSize = 13.sp) }
             }
@@ -424,12 +469,12 @@ private fun PlantupiaAccountSelfServiceForms(
                 step = currentChapter,
                 totalSteps = 3,
                 title = when (currentChapter) {
-                    0 -> "New plant"
+                    0 -> "Add plant"
                     1 -> "A name and a place"
                     else -> "Its first record"
                 },
                 description = when (currentChapter) {
-                    0 -> "Begin with your plant. A photo and confirmed species are optional."
+                    0 -> "Find a species by name or start with a photo."
                     1 -> "Give it a name and choose its place."
                     else -> "Review the private plant you are about to add."
                 },
@@ -439,11 +484,18 @@ private fun PlantupiaAccountSelfServiceForms(
                 onBack = if (currentChapter > 0) ({ plantChapter = currentChapter - 1; error = null }) else null,
             ) {
                 if (currentChapter == 0) {
-                    PlantupiaCreationPhotograph(plantPhoto, saving, { cameraOpen = true }) {
+                    PlantupiaActionRow(icon = NovaIconAsset.Photo,
+                        title = if (showIdentify) "Hide photo options" else "Identify from a photo",
+                        enabled = !saving, onClick = { showIdentify = !showIdentify })
+                    if (showIdentify) PlantupiaCreationPhotograph(plantPhoto, saving, { cameraOpen = true }) {
                         replacePhoto(null)
                     }
+                    if (showIdentify && identifyAvailable == false && writableSpaces.none { it.photoIdentificationEnabled }) {
+                        Text("Photo identification is unavailable. You can keep the photo and choose a species by name.",
+                            style = PlantupiaText.supporting)
+                    }
                     val whole = plantPhoto
-                    if (whole != null && writableSpaces.any { it.photoIdentificationEnabled }) {
+                    if (showIdentify && whole != null && (identifyAvailable == true || writableSpaces.any { it.photoIdentificationEnabled })) {
                         key(whole) {
                             PlantupiaPhotoIdentification(repository, whole) { key, name ->
                                 selectedSpeciesKey = key
@@ -486,11 +538,6 @@ private fun PlantupiaAccountSelfServiceForms(
                     ) { Text("Continue") }
                 } else if (currentChapter == 1) {
                     Text(if (unknownPlantType) "Type not confirmed" else species, style = PlantupiaText.supporting)
-                    OutlinedTextField(
-                        value = plantName, onValueChange = { plantName = it.take(120) },
-                        label = { Text("Plant name *") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), enabled = !saving,
-                    )
                     Text("Place", style = PlantupiaText.sectionLabel)
                     PlantupiaActionRow(
                         icon = com.nova.app.ui.icons.NovaIconAsset.Home,
@@ -516,6 +563,20 @@ private fun PlantupiaAccountSelfServiceForms(
                             }
                         }
                     }
+                    TextButton(enabled = !saving, onClick = {
+                        continueToPlant = true
+                        returningToPlant = true
+                        if (spaceLocation.isBlank()) spaceLocation = PlantupiaOnboardingStore(context, accountId).locality
+                        spaceChapter = 0
+                        error = null
+                        plantOpen = false
+                        spaceOpen = true
+                    }) { Text("Create a new space", color = ink) }
+                    OutlinedTextField(
+                        value = plantName, onValueChange = { plantName = it.take(120) },
+                        label = { Text("Plant name *") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), enabled = !saving,
+                    )
                     if (unknownPlantType) {
                         OutlinedTextField(
                             value = species, onValueChange = { species = it.take(180) },
@@ -602,6 +663,40 @@ private fun PlantupiaAccountSelfServiceForms(
     }
 }
 
+
+@Composable
+internal fun SpaceOption(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    artwork: Int? = null,
+    icon: NovaIconAsset = NovaIconAsset.Home,
+    multiple: Boolean = false,
+    choose: () -> Unit,
+) {
+    val selection = if (multiple) modifier.toggleable(value = selected, role = Role.Checkbox) { choose() }
+                    else modifier.selectable(selected = selected, role = Role.RadioButton, onClick = choose)
+    Surface(
+        modifier = selection,
+        shape = PlantupiaShapes.inset,
+        color = if (selected) PlantupiaColors.softSage else PlantupiaColors.cream,
+        border = BorderStroke(1.dp, if (selected) ink else PlantupiaColors.border),
+    ) {
+        if (artwork != null) {
+            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Image(painterResource(artwork), null, Modifier.fillMaxWidth().height(58.dp), contentScale = ContentScale.Fit)
+                Text(label, style = PlantupiaText.itemTitle)
+            }
+        } else {
+            Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                NovaIcon(icon, null, Modifier.size(17.dp), tint = ink)
+                Text(label, style = PlantupiaText.supporting, color = ink)
+            }
+        }
+    }
+}
 
 /** A real photo starts the specimen's identity; it never pretends to identify a species. */
 @Composable

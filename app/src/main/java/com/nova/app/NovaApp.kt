@@ -594,6 +594,7 @@ fun NovaApp(
                         onCreate = ::openCreation,
                         onProfile = { openRoot(NovaRootTab.Profile) },
                         onAsk = { backStack.remove(NovaRoute.AI); backStack.add(NovaRoute.AI) },
+                        onBrowseLibrary = { openRoot(NovaRootTab.Library) },
                         onSpecies = { key -> backStack.add(NovaRoute.Species(key)) },
                     )
                 }

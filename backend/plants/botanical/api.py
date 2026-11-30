@@ -180,7 +180,7 @@ class BotanicalMediaView(APIView):
 
         if width not in WIDTHS or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise Http404
-        asset = BotanicalMedia.objects.filter(sha256=digest, primary=True, state="approved").first()
+        asset = BotanicalMedia.objects.filter(sha256=digest, state="approved").first()
         key = asset.variants.get(str(width), {}).get("key") if asset else None
         if not key:
             raise Http404

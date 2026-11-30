@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.nova.app.R
 import com.nova.app.ui.icons.NovaIconAsset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -103,14 +104,20 @@ internal fun PlantupiaOnboarding(
                     1 -> {
                         Text("Where do you grow?", style = PlantupiaText.display, modifier = Modifier.semantics { heading() })
                         Text("Choose the collections you’d like to see first in the botanical library.", style = PlantupiaText.body)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("indoor" to "Indoors", "outdoor" to "Outdoors", "edible" to "In a garden").forEach { (id, label) ->
-                                FilterChip(selected = id in settings, label = { Text(label) }, onClick = {
-                                    settings = if (id in settings) settings - id else settings + id
-                                    store.settings = settings
-                                })
+                        fun togglePreference(id: String) {
+                            settings = if (id in settings) settings - id else settings + id
+                            store.settings = settings
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(Triple("indoor", "Indoors", R.drawable.plantupia_artlab_window_micro),
+                                Triple("outdoor", "Outdoors", R.drawable.plantupia_artlab_courtyard_micro)).forEach { (id, label, art) ->
+                                SpaceOption(label, id in settings, Modifier.weight(1f), artwork = art, multiple = true) {
+                                    togglePreference(id)
+                                }
                             }
                         }
+                        SpaceOption("In a garden", "edible" in settings, Modifier.fillMaxWidth(),
+                            icon = NovaIconAsset.Plants, multiple = true) { togglePreference("edible") }
                         HorizontalDivider(color = PlantupiaColors.border)
                         Text("Your area", style = PlantupiaText.editorialHeading)
                         Text("Plantupia can fill in a city or area when you create a space. You can change it on the space form.", style = PlantupiaText.body)
