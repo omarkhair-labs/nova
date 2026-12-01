@@ -1,0 +1,54 @@
+name: Plantupia direct Ramus QA upload
+on:
+  push:
+    branches: [qa/ramus-direct-upload-20261201]
+    paths: [.github/workflows/ramus-direct-upload.yml]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: plantupia-ramus-direct-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/qa/ramus-direct-upload-20261201'
+    environment: plantupia-ramus-upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify cloud authorization
+        env:
+          RAMUS_API_KEY: ${{ secrets.RAMUS_API_KEY }}
+        run: |
+          if [ -z "$RAMUS_API_KEY" ]; then
+            echo "::error::Configure RAMUS_API_KEY in the plantupia-ramus-upload environment and rerun."
+            exit 1
+          fi
+      - name: Download already built Oracle QA artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46422099995
+          name: plantupia-living-qa-oracle-253
+          path: apk
+      - name: Verify exact APK bytes
+        run: |
+          echo '844ec767cfff6e79a4869a8ae057185675ae476bbe64d6d5bf30b21f56c3591b  apk/app-qa.apk' | sha256sum -c -
+      - name: Install Ramus CLI
+        run: npm install -g ramus-cli@0.1.28
+      - name: Upload and launch privately
+        env:
+          RAMUS_API_KEY: ${{ secrets.RAMUS_API_KEY }}
+        run: |
+          set +x
+          umask 077
+          if ramus session start --apk apk/app-qa.apk --wait --timeout 600 > "$RUNNER_TEMP/ramus-result.json" 2> "$RUNNER_TEMP/ramus-stderr"; then
+            echo 'Upload and start command completed. Use the authorized Ramus dashboard or terminal to verify the app and create a private share link.'
+          else
+            echo "::error::Ramus launch failed. Inspect the authenticated dashboard. Private response withheld from public logs."
+            exit 1
+          fi
