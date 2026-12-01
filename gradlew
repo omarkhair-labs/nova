@@ -1,5 +1,105 @@
 #!/bin/sh
 
+# RAMUS PREVIEW ONLY -- never merge this adapter into the product branch.
+# Ramus invokes exactly ./gradlew --no-daemon assembleDebug (no custom task support).
+# Keep normal GitHub Actions and all other wrapper invocations unchanged.
+if [ "$#" -eq 2 ] && [ "$1" = '--no-daemon' ] && [ "$2" = 'assembleDebug' ] && [ "${GITHUB_ACTIONS:-}" != 'true' ]; then
+    set -e
+    cd "$(dirname "$0")"
+    mkdir -p app/src/qa
+    if [ ! -f app/google-services.json ]; then
+        cat > app/google-services.json <<'RAMUS_BASE_FIREBASE'
+{
+  "project_info": {
+    "project_number": "123456789000",
+    "project_id": "nova-ci",
+    "storage_bucket": "nova-ci.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123456789000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.omarkhair70.nova"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyNovaCiOnlyDummyKey000000000000000"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
+RAMUS_BASE_FIREBASE
+    fi
+    if [ ! -f app/src/qa/google-services.json ]; then
+        cat > app/src/qa/google-services.json <<'RAMUS_QA_FIREBASE'
+{
+  "project_info": {
+    "project_number": "123456789000",
+    "project_id": "nova-ci",
+    "storage_bucket": "nova-ci.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123456789000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.omarkhair70.nova.qa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyNovaCiOnlyDummyKey000000000000000"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123456789000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.omarkhair70.nova.qa.oracle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyNovaCiOnlyDummyKey000000000000000"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
+RAMUS_QA_FIREBASE
+    fi
+    sh ./gradlew --no-daemon assembleQa -PplantupiaHostedLivingQa=true
+    test -s app/build/outputs/apk/qa/app-qa.apk
+    mkdir -p app/build/outputs/apk/debug
+    cp app/build/outputs/apk/qa/app-qa.apk app/build/outputs/apk/debug/app-debug.apk
+    exit 0
+fi
+
+
 #
 # Copyright © 2015 the original authors.
 #
